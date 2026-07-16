@@ -4,6 +4,7 @@ import Teacher from "@/lib/models/teachers";
 import Profile from "@/lib/models/profiles";
 import ActivityLog from "@/lib/models/activity-logs";
 import { generatePublicId } from "@/lib/utils/nanoid";
+import { logger } from "@/lib/logger";
 
 export async function GET(request: NextRequest) {
   try {
@@ -14,12 +15,20 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get("search");
 
     const queryFilter: any = {};
-    if (department) queryFilter.department = department;
+    if (department && department !== "ALL" && department !== "undefined") {
+      queryFilter.department = department;
+    }
 
-    const teachers = await Teacher.find(queryFilter).lean();
+    const teachers = await Teacher.find(queryFilter)
+      .populate("department")
+      .populate("courses")
+      .populate("academic_years")
+      .populate("subjects")
+      .lean();
+
     const teacherIds = teachers.map((t) => t.id);
 
-    const profileFilter: any = { id: { $in: teacherIds }, role: "teacher" };
+    const profileFilter: any = { id: { $in: teacherIds }, role: { $ne: null } };
     if (search) {
       profileFilter.$or = [
         { name: { $regex: search, $options: "i" } },
@@ -33,8 +42,17 @@ export async function GET(request: NextRequest) {
       .map((teacher) => {
         const profile = profiles.find((p) => p.id === teacher.id);
         if (!profile && search) return null;
+        
         return {
           ...teacher,
+          department: (teacher.department as any)?.code || "",
+          department_id: (teacher.department as any)?._id || "",
+          courses: teacher.courses?.map((c: any) => c.code) || [],
+          course_ids: teacher.courses?.map((c: any) => c._id) || [],
+          academic_years: teacher.academic_years?.map((y: any) => y.name) || [],
+          academic_year_ids: teacher.academic_years?.map((y: any) => y._id) || [],
+          subjects: teacher.subjects?.map((s: any) => s.name) || [],
+          subject_ids: teacher.subjects?.map((s: any) => s._id) || [],
           profiles: profile || null,
         };
       })
@@ -42,8 +60,8 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(results, { status: 200 });
   } catch (error: any) {
-    console.error("GET teachers error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    logger.error("GET teachers error:", error);
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
 
@@ -58,33 +76,64 @@ export async function POST(request: NextRequest) {
       name,
       employee_id,
       department,
+      courses,
+      academic_years,
+      subjects,
       qualification,
       specialization,
+      designation,
       phone,
+      joining_date,
+      status,
     } = body;
 
     if (!id || !email || !password_hash || !name || !employee_id || !department) {
-      return NextResponse.json({ error: "Missing required faculty parameters" }, { status: 400 });
+      return NextResponse.json({ success: false, error: "Missing required faculty parameters" }, { status: 400 });
+    }
+
+    // Validate duplicates
+    const [existingTeacherEmp, existingProfileEmail] = await Promise.all([
+      Teacher.findOne({ employee_id }),
+      Profile.findOne({ email: email.toLowerCase().trim() }),
+    ]);
+
+    if (existingTeacherEmp) {
+      return NextResponse.json({ success: false, error: "Employee ID already registered" }, { status: 400 });
+    }
+    if (existingProfileEmail) {
+      return NextResponse.json({ success: false, error: "Email already registered in Profiles" }, { status: 400 });
+    }
+
+    // Find teacher role
+    const roleObj = await Profile.db.collection("roles").findOne({ name: "teacher" });
+    if (!roleObj) {
+      return NextResponse.json({ success: false, error: "Teacher role not found. Please seed roles." }, { status: 500 });
     }
 
     // Create profile
     await Profile.create({
       id,
-      email,
+      email: email.toLowerCase().trim(),
       password_hash,
       name,
-      role: "teacher",
-      is_active: true,
+      role: roleObj._id,
+      is_active: status === "ACTIVE",
     });
 
     // Create teacher record
-    await Teacher.create({
+    const teacher = await Teacher.create({
       id,
       employee_id,
       department,
+      courses: courses || [],
+      academic_years: academic_years || [],
+      subjects: subjects || [],
       qualification,
       specialization,
+      designation,
       phone,
+      joining_date: joining_date || new Date(),
+      status: status || "ACTIVE",
     });
 
     // Log action
@@ -93,11 +142,13 @@ export async function POST(request: NextRequest) {
       user_name: "System",
       action: "Teacher Created",
       details: `Created teacher ${name} (${employee_id})`,
+      created_at: new Date(),
     });
 
-    return NextResponse.json({ success: true }, { status: 201 });
+    logger.info(`Teacher created successfully: ${name} (${employee_id})`);
+    return NextResponse.json({ success: true, data: teacher }, { status: 201 });
   } catch (error: any) {
-    console.error("POST teacher error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    logger.error("POST teacher error:", error);
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }

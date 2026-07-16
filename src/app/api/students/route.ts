@@ -4,6 +4,7 @@ import Student from "@/lib/models/students";
 import Profile from "@/lib/models/profiles";
 import ActivityLog from "@/lib/models/activity-logs";
 import { generatePublicId } from "@/lib/utils/nanoid";
+import { logger } from "@/lib/logger";
 
 export async function GET(request: NextRequest) {
   try {
@@ -11,17 +12,33 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url);
     const department = searchParams.get("department");
+    const course = searchParams.get("course");
     const academicYear = searchParams.get("academicYear");
+    const semester = searchParams.get("semester");
+    const section = searchParams.get("section");
+    const batch = searchParams.get("batch");
     const search = searchParams.get("search");
 
     const queryFilter: any = {};
-    if (department) queryFilter.department = department;
-    if (academicYear) queryFilter.academic_year = academicYear;
+    if (department && department !== "ALL" && department !== "undefined") queryFilter.department = department;
+    if (course && course !== "ALL" && course !== "undefined") queryFilter.course = course;
+    if (academicYear && academicYear !== "ALL" && academicYear !== "undefined") queryFilter.academic_year = academicYear;
+    if (semester && semester !== "ALL" && semester !== "undefined") queryFilter.semester = semester;
+    if (section && section !== "ALL" && section !== "undefined") queryFilter.section = section;
+    if (batch && batch !== "ALL" && batch !== "undefined") queryFilter.batch = batch;
 
-    const students = await Student.find(queryFilter).lean();
+    const students = await Student.find(queryFilter)
+      .populate("department")
+      .populate("course")
+      .populate("academic_year")
+      .populate("semester")
+      .populate("section")
+      .populate("batch")
+      .lean();
+
     const studentIds = students.map((s) => s.id);
 
-    const profileFilter: any = { id: { $in: studentIds }, role: "student" };
+    const profileFilter: any = { id: { $in: studentIds }, role: { $ne: null } };
     if (search) {
       profileFilter.$or = [
         { name: { $regex: search, $options: "i" } },
@@ -31,13 +48,26 @@ export async function GET(request: NextRequest) {
 
     const profiles = await Profile.find(profileFilter).lean();
 
-    // Combine results
-    let results = students
+    // Combine and map results for compatibility
+    const results = students
       .map((student) => {
         const profile = profiles.find((p) => p.id === student.id);
         if (!profile && search) return null; // Filtered out by search query
+        
         return {
           ...student,
+          department: (student.department as any)?.code || "",
+          department_id: (student.department as any)?._id || "",
+          course: (student.course as any)?.code || "",
+          course_id: (student.course as any)?._id || "",
+          academic_year: (student.academic_year as any)?.name || "",
+          academic_year_id: (student.academic_year as any)?._id || "",
+          semester: (student.semester as any)?.name || "",
+          semester_id: (student.semester as any)?._id || "",
+          section: (student.section as any)?.name || "",
+          section_id: (student.section as any)?._id || "",
+          batch: (student.batch as any)?.name || "",
+          batch_id: (student.batch as any)?._id || "",
           profiles: profile || null,
         };
       })
@@ -45,8 +75,8 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(results, { status: 200 });
   } catch (error: any) {
-    console.error("GET students error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    logger.error("GET students error:", error);
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
 
@@ -61,30 +91,69 @@ export async function POST(request: NextRequest) {
       enrollment_number,
       roll_number,
       department,
+      course,
       academic_year,
+      semester,
+      section,
+      batch,
       phone,
       guardian_name,
       guardian_phone,
     } = body;
 
-    if (!id || !password || !name || !enrollment_number || !roll_number || !department || !academic_year) {
-      return NextResponse.json({ error: "Missing required student parameters" }, { status: 400 });
+    if (
+      !id ||
+      !password ||
+      !name ||
+      !enrollment_number ||
+      !roll_number ||
+      !department ||
+      !course ||
+      !academic_year ||
+      !semester ||
+      !section ||
+      !batch
+    ) {
+      return NextResponse.json({ success: false, error: "Missing required student parameters" }, { status: 400 });
     }
 
-    const email = enrollment_number.trim();
-    
+    const email = enrollment_number.trim().toLowerCase();
+
+    // Validate duplicates
+    const [existingStudentEnroll, existingStudentRoll, existingProfileEmail] = await Promise.all([
+      Student.findOne({ enrollment_number }),
+      Student.findOne({ roll_number }),
+      Profile.findOne({ email }),
+    ]);
+
+    if (existingStudentEnroll) {
+      return NextResponse.json({ success: false, error: "Enrollment Number already registered" }, { status: 400 });
+    }
+    if (existingStudentRoll) {
+      return NextResponse.json({ success: false, error: "Roll Number already registered" }, { status: 400 });
+    }
+    if (existingProfileEmail) {
+      return NextResponse.json({ success: false, error: "Email/Enrollment already registered in Profiles" }, { status: 400 });
+    }
+
+    // Get student role
+    const roleObj = await Profile.db.collection("roles").findOne({ name: "student" });
+    if (!roleObj) {
+      return NextResponse.json({ success: false, error: "Student role not found in system. Please seed roles." }, { status: 500 });
+    }
+
     // Hash password
     const bcrypt = require("bcryptjs");
     const salt = await bcrypt.genSalt(12);
     const password_hash = await bcrypt.hash(password, salt);
 
     // Create profile
-    const profile = await Profile.create({
+    await Profile.create({
       id,
       email,
       password_hash,
       name,
-      role: "student",
+      role: roleObj._id,
       is_active: true,
     });
 
@@ -96,7 +165,11 @@ export async function POST(request: NextRequest) {
       enrollment_number,
       roll_number,
       department,
+      course,
       academic_year,
+      semester,
+      section,
+      batch,
       phone,
       guardian_name,
       guardian_phone,
@@ -110,11 +183,13 @@ export async function POST(request: NextRequest) {
       user_name: "System",
       action: "Student Created",
       details: `Enrolled student ${name} (${enrollment_number})`,
+      created_at: new Date(),
     });
 
-    return NextResponse.json({ success: true }, { status: 201 });
+    logger.info(`Student created successfully: ${name} (${enrollment_number})`);
+    return NextResponse.json({ success: true, data: student }, { status: 201 });
   } catch (error: any) {
-    console.error("POST student error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    logger.error("POST student error:", error);
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }

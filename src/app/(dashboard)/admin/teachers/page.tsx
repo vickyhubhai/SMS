@@ -15,14 +15,17 @@ import {
   Building,
   GraduationCap,
   Award,
+  BookOpen,
 } from "lucide-react";
 import { useTeachers, useCreateTeacher, useUpdateTeacher, useDeleteTeacher } from "@/lib/hooks/use-teachers";
+import { useSubjects } from "@/lib/hooks/use-attendance";
+import { useAcademicSetup } from "@/lib/hooks/use-data";
 import { generateTeacherId } from "@/lib/utils/nanoid";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SearchableSelect } from "@/components/shared/searchable-select";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import bcrypt from "bcryptjs";
@@ -41,14 +44,28 @@ export default function AdminTeachersPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [employeeId, setEmployeeId] = useState("");
-  const [department, setDepartment] = useState("BCA");
   const [qualification, setQualification] = useState("");
   const [specialization, setSpecialization] = useState("");
+  const [designation, setDesignation] = useState("");
   const [phone, setPhone] = useState("");
+  const [joiningDate, setJoiningDate] = useState("");
+  const [status, setStatus] = useState("ACTIVE");
 
-  // Queries & Mutations
-  const { data: teachers, isLoading } = useTeachers({
+  // Multiple selection arrays
+  const [selectedDept, setSelectedDept] = useState("");
+  const [selectedCourses, setSelectedCourses] = useState<string[]>([]);
+  const [selectedYears, setSelectedYears] = useState<string[]>([]);
+  const [selectedSubjects, setSelectedSubjects] = useState<string[]>([]);
+
+  // Search lists
+  const [subjectSearch, setSubjectSearch] = useState("");
+
+  // Queries
+  const { data: academicSetup, isLoading: setupLoading } = useAcademicSetup();
+  const { data: allSubjects, isLoading: subjectsLoading } = useSubjects({ activeOnly: false });
+  const { data: teachers, isLoading: teachersLoading } = useTeachers({
     department: departmentFilter === "ALL" ? undefined : departmentFilter,
     search: search || undefined,
   });
@@ -60,12 +77,22 @@ export default function AdminTeachersPage() {
   const handleOpenCreate = () => {
     setName("");
     setEmail("");
-    setPassword("teacher123"); // default password
+    setPassword("Teacher@123");
+    setConfirmPassword("Teacher@123");
     setEmployeeId(`EMP-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`);
-    setDepartment("BCA");
     setQualification("");
     setSpecialization("");
+    setDesignation("Assistant Professor");
     setPhone("");
+    setJoiningDate(new Date().toISOString().split("T")[0]);
+    setStatus("ACTIVE");
+    
+    setSelectedDept("");
+    setSelectedCourses([]);
+    setSelectedYears([]);
+    setSelectedSubjects([]);
+    setSubjectSearch("");
+    
     setCreateOpen(true);
   };
 
@@ -74,10 +101,19 @@ export default function AdminTeachersPage() {
     setName(teacher.profiles?.name || "");
     setEmail(teacher.profiles?.email || "");
     setEmployeeId(teacher.employee_id || "");
-    setDepartment(teacher.department || "BCA");
     setQualification(teacher.qualification || "");
     setSpecialization(teacher.specialization || "");
+    setDesignation(teacher.designation || "Assistant Professor");
     setPhone(teacher.phone || "");
+    setJoiningDate(teacher.joining_date ? new Date(teacher.joining_date).toISOString().split("T")[0] : "");
+    setStatus(teacher.status || "ACTIVE");
+    
+    setSelectedDept(teacher.department_id || "");
+    setSelectedCourses(teacher.course_ids || []);
+    setSelectedYears(teacher.academic_year_ids || []);
+    setSelectedSubjects(teacher.subject_ids || []);
+    setSubjectSearch("");
+    
     setEditOpen(true);
   };
 
@@ -88,8 +124,12 @@ export default function AdminTeachersPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name || !email || !password || !employeeId || !department) {
+    if (!name || !email || !password || !confirmPassword || !employeeId || !selectedDept) {
       toast.error("Please fill in all required fields.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      toast.error("Passwords do not match.");
       return;
     }
 
@@ -100,13 +140,19 @@ export default function AdminTeachersPage() {
       {
         id,
         name,
-        email,
+        email: email.trim().toLowerCase(),
         password_hash,
-        employee_id: employeeId,
-        department,
-        qualification: qualification || undefined,
-        specialization: specialization || undefined,
+        employee_id: employeeId.trim().toUpperCase(),
+        department: selectedDept,
+        courses: selectedCourses,
+        academic_years: selectedYears,
+        subjects: selectedSubjects,
+        qualification,
+        specialization,
+        designation,
         phone: phone || undefined,
+        joining_date: joiningDate || undefined,
+        status,
       },
       {
         onSuccess: () => {
@@ -118,8 +164,8 @@ export default function AdminTeachersPage() {
 
   const handleEdit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name || !email) {
-      toast.error("Name and Email are required.");
+    if (!name || !email || !selectedDept) {
+      toast.error("Name, Email, and Department are required.");
       return;
     }
 
@@ -127,17 +173,40 @@ export default function AdminTeachersPage() {
       {
         id: selectedTeacher.id,
         name,
-        email,
+        email: email.trim().toLowerCase(),
         phone,
-        department,
+        department: selectedDept,
+        courses: selectedCourses,
+        academic_years: selectedYears,
+        subjects: selectedSubjects,
         qualification,
         specialization,
+        designation,
+        status,
       },
       {
         onSuccess: () => {
           setEditOpen(false);
         },
       }
+    );
+  };
+
+  const toggleCourse = (courseId: string) => {
+    setSelectedCourses((prev) =>
+      prev.includes(courseId) ? prev.filter((id) => id !== courseId) : [...prev, courseId]
+    );
+  };
+
+  const toggleYear = (yearId: string) => {
+    setSelectedYears((prev) =>
+      prev.includes(yearId) ? prev.filter((id) => id !== yearId) : [...prev, yearId]
+    );
+  };
+
+  const toggleSubject = (subId: string) => {
+    setSelectedSubjects((prev) =>
+      prev.includes(subId) ? prev.filter((id) => id !== subId) : [...prev, subId]
     );
   };
 
@@ -150,11 +219,28 @@ export default function AdminTeachersPage() {
     });
   };
 
+  // Options lists
+  const deptOptions = (academicSetup?.departments || []).map((d: any) => ({
+    value: d._id,
+    label: d.code,
+  }));
+
+  const filteredSubjectsList = (allSubjects || []).filter((sub: any) => {
+    // Filter subjects by selected department if any
+    const matchDept = !selectedDept || sub.department_id === selectedDept;
+    const matchSearch =
+      sub.name.toLowerCase().includes(subjectSearch.toLowerCase()) ||
+      sub.code.toLowerCase().includes(subjectSearch.toLowerCase());
+    return matchDept && matchSearch;
+  });
+
+  const loading = teachersLoading || setupLoading || subjectsLoading;
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="space-y-8"
+      className="space-y-8 animate-fade-in"
     >
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -186,16 +272,14 @@ export default function AdminTeachersPage() {
         </div>
 
         <div className="flex items-center gap-3">
-          <Select value={departmentFilter} onValueChange={(val) => setDepartmentFilter(val || "ALL")}>
-            <SelectTrigger className="w-[140px] border-border/40 rounded-xl bg-background/50 text-xs">
-              <SelectValue placeholder="Department" />
-            </SelectTrigger>
-            <SelectContent className="rounded-xl border-border/40">
-              <SelectItem value="ALL">All Depts</SelectItem>
-              <SelectItem value="BCA">BCA</SelectItem>
-              <SelectItem value="BSc IT">BSc IT</SelectItem>
-            </SelectContent>
-          </Select>
+          <SearchableSelect
+            options={[{ value: "ALL", label: "All Depts" }, ...deptOptions]}
+            value={departmentFilter}
+            onValueChange={setDepartmentFilter}
+            placeholder="Filter Department"
+            isLoading={setupLoading}
+            className="w-[140px]"
+          />
         </div>
       </div>
 
@@ -207,15 +291,15 @@ export default function AdminTeachersPage() {
               <tr className="border-b border-border/20 text-muted-foreground font-semibold select-none">
                 <th className="p-4">Employee ID</th>
                 <th className="p-4">Name</th>
-                <th className="p-4">Department</th>
+                <th className="p-4">Department / Designation</th>
                 <th className="p-4">Credentials</th>
-                <th className="p-4">Contact</th>
+                <th className="p-4">Assigned Subjects</th>
                 <th className="p-4">Status</th>
                 <th className="p-4 text-center">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/10 font-medium">
-              {isLoading ? (
+              {loading ? (
                 <tr>
                   <td colSpan={7} className="p-8 text-center">
                     <Loader2 className="h-6 w-6 animate-spin mx-auto text-muted-foreground/50" />
@@ -237,7 +321,10 @@ export default function AdminTeachersPage() {
                         <Mail className="h-3 w-3" /> {teacher.profiles?.email}
                       </div>
                     </td>
-                    <td className="p-4 font-semibold">{teacher.department}</td>
+                    <td className="p-4">
+                      <div className="font-semibold">{teacher.department}</div>
+                      <div className="text-[10px] text-muted-foreground mt-0.5">{teacher.designation || "Faculty"}</div>
+                    </td>
                     <td className="p-4">
                       <div className="flex items-center gap-1 text-foreground">
                         <GraduationCap className="h-3.5 w-3.5 text-violet-500 shrink-0" />
@@ -248,20 +335,27 @@ export default function AdminTeachersPage() {
                         <span>{teacher.specialization || "—"}</span>
                       </div>
                     </td>
-                    <td className="p-4">
-                      <div className="flex items-center gap-1.5 text-muted-foreground">
-                        <Phone className="h-3 w-3 shrink-0" />
-                        <span>{teacher.phone || "—"}</span>
+                    <td className="p-4 max-w-[200px]">
+                      <div className="flex flex-wrap gap-1">
+                        {teacher.subjects && teacher.subjects.length > 0 ? (
+                          teacher.subjects.map((subName: string, i: number) => (
+                            <Badge key={i} variant="secondary" className="bg-violet-500/10 text-violet-500 border-violet-500/20 text-[9px] hover:bg-violet-500/20">
+                              {subName}
+                            </Badge>
+                          ))
+                        ) : (
+                          <span className="text-muted-foreground italic text-[10px]">None Assigned</span>
+                        )}
                       </div>
                     </td>
                     <td className="p-4">
-                      {teacher.profiles?.is_active ? (
+                      {teacher.status === "ACTIVE" ? (
                         <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20 hover:bg-emerald-500/20 text-[9px] font-bold">
-                          <UserCheck className="h-3 w-3 mr-1" /> Active
+                          <UserCheck className="h-3.5 w-3.5 mr-1" /> Active
                         </Badge>
                       ) : (
                         <Badge variant="secondary" className="bg-rose-500/10 text-rose-500 border-rose-500/20 hover:bg-rose-500/20 text-[9px] font-bold">
-                          <UserX className="h-3 w-3 mr-1" /> Inactive
+                          <UserX className="h-3.5 w-3.5 mr-1" /> Inactive
                         </Badge>
                       )}
                     </td>
@@ -293,114 +387,253 @@ export default function AdminTeachersPage() {
         </div>
       </div>
 
-      {/* CREATE DIALOG */}
+      {/* ADD FACULTY DIALOG */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-w-xl rounded-2xl border-border/40 bg-card/95 backdrop-blur-xl">
+        <DialogContent className="max-w-4xl rounded-2xl border-border/40 bg-card/95 backdrop-blur-xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-lg font-bold">Add Faculty Member</DialogTitle>
+            <DialogTitle className="text-xl font-bold">Add Faculty Member</DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground mt-1">
-              Add a new instructor profile and system credentials to SVICA.
+              Add a new professor credentials and define dynamic academic assignments.
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleCreate} className="space-y-4 py-2">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5 col-span-2">
-                <label className="text-xs font-semibold">Full Name *</label>
-                <Input
-                  type="text"
-                  required
-                  placeholder="e.g. Prof. Rajesh Sharma"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs"
-                />
+          <form onSubmit={handleCreate} className="space-y-6 py-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+              
+              {/* Left Column — Credentials */}
+              <div className="space-y-4">
+                <h3 className="text-xs font-bold text-violet-500 uppercase tracking-wider border-b border-border/10 pb-1">Faculty Credentials</h3>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold">Full Name *</label>
+                  <Input
+                    type="text"
+                    required
+                    placeholder="e.g. Prof. Rajesh Sharma"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Employee ID *</label>
+                    <Input
+                      type="text"
+                      required
+                      placeholder="e.g. EMP-2026-101"
+                      value={employeeId}
+                      onChange={(e) => setEmployeeId(e.target.value)}
+                      className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs font-mono py-2.5"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Email Address *</label>
+                    <Input
+                      type="email"
+                      required
+                      placeholder="teacher@academy-ledger.edu"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Password *</label>
+                    <Input
+                      type="password"
+                      required
+                      placeholder="Password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs font-mono py-2.5"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Confirm Password *</label>
+                    <Input
+                      type="password"
+                      required
+                      placeholder="Confirm password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs font-mono py-2.5"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Qualification</label>
+                    <Input
+                      type="text"
+                      placeholder="e.g. PhD, M.Tech"
+                      value={qualification}
+                      onChange={(e) => setQualification(e.target.value)}
+                      className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Specialization</label>
+                    <Input
+                      type="text"
+                      placeholder="e.g. Algorithms"
+                      value={specialization}
+                      onChange={(e) => setSpecialization(e.target.value)}
+                      className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Designation</label>
+                    <Input
+                      type="text"
+                      placeholder="e.g. Associate Professor"
+                      value={designation}
+                      onChange={(e) => setDesignation(e.target.value)}
+                      className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Phone Number</label>
+                    <Input
+                      type="text"
+                      placeholder="+91 9876543210"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Joining Date</label>
+                    <Input
+                      type="date"
+                      value={joiningDate}
+                      onChange={(e) => setJoiningDate(e.target.value)}
+                      className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Status</label>
+                    <SearchableSelect
+                      options={[
+                        { value: "ACTIVE", label: "Active" },
+                        { value: "INACTIVE", label: "Inactive" },
+                      ]}
+                      value={status}
+                      onValueChange={setStatus}
+                    />
+                  </div>
+                </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold">Email Address *</label>
-                <Input
-                  type="email"
-                  required
-                  placeholder="e.g. teacher@academy-ledger.edu"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs"
-                />
+              {/* Right Column — Multi Select Assignments */}
+              <div className="space-y-4">
+                <h3 className="text-xs font-bold text-violet-500 uppercase tracking-wider border-b border-border/10 pb-1">Academic Assignments</h3>
+                
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold">Primary Department *</label>
+                  <SearchableSelect
+                    options={deptOptions}
+                    value={selectedDept}
+                    onValueChange={setSelectedDept}
+                    placeholder="-- Select Department --"
+                    isLoading={setupLoading}
+                  />
+                </div>
+
+                {/* Courses Multi-Select */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold">Teaches in Courses</label>
+                  <div className="border border-border/40 bg-background/30 rounded-xl p-2.5 max-h-[90px] overflow-y-auto space-y-1.5">
+                    {academicSetup?.courses?.map((course: any) => (
+                      <label key={course._id} className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={selectedCourses.includes(course._id)}
+                          onChange={() => toggleCourse(course._id)}
+                          className="h-3.5 w-3.5 rounded text-violet-600 focus:ring-violet-500"
+                        />
+                        <span>{course.code} ({course.name})</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Years Multi-Select */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold">Academic Years</label>
+                  <div className="border border-border/40 bg-background/30 rounded-xl p-2.5 max-h-[90px] overflow-y-auto space-y-1.5">
+                    {academicSetup?.academicYears?.map((year: any) => (
+                      <label key={year._id} className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={selectedYears.includes(year._id)}
+                          onChange={() => toggleYear(year._id)}
+                          className="h-3.5 w-3.5 rounded text-violet-600 focus:ring-violet-500"
+                        />
+                        <span>{year.name}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Subjects Multi-Select Checkboxes with Search */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold">Assigned Subjects (Multi-Select)</label>
+                  <div className="relative mb-1">
+                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground/60" />
+                    <Input
+                      type="text"
+                      placeholder="Search subjects..."
+                      value={subjectSearch}
+                      onChange={(e) => setSubjectSearch(e.target.value)}
+                      className="pl-8 py-1.5 h-8 border-border/40 rounded-lg bg-background/50 focus-visible:ring-violet-500/20 text-xs"
+                    />
+                  </div>
+                  <div className="border border-border/40 bg-background/30 rounded-xl p-2.5 max-h-[140px] overflow-y-auto space-y-2">
+                    {subjectsLoading ? (
+                      <div className="text-center py-4 text-xs text-muted-foreground">Loading...</div>
+                    ) : filteredSubjectsList.length === 0 ? (
+                      <div className="text-center py-4 text-xs text-muted-foreground italic">No matching subjects</div>
+                    ) : (
+                      filteredSubjectsList.map((sub: any) => (
+                        <label key={sub._id} className="flex items-start gap-2 text-xs font-medium cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={selectedSubjects.includes(sub._id)}
+                            onChange={() => toggleSubject(sub._id)}
+                            className="h-3.5 w-3.5 rounded text-violet-600 focus:ring-violet-500 mt-0.5"
+                          />
+                          <div>
+                            <span className="font-bold text-foreground">{sub.code}</span> — {sub.name}
+                            {sub.semester && <div className="text-[10px] text-muted-foreground mt-0.5">{sub.semester}</div>}
+                          </div>
+                        </label>
+                      ))
+                    )}
+                  </div>
+                </div>
+
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold">Password *</label>
-                <Input
-                  type="text"
-                  required
-                  placeholder="Default password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs font-mono"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold">Employee ID *</label>
-                <Input
-                  type="text"
-                  required
-                  placeholder="e.g. EMP-2026-101"
-                  value={employeeId}
-                  onChange={(e) => setEmployeeId(e.target.value)}
-                  className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs font-mono"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold">Department *</label>
-                <Select value={department} onValueChange={(val) => setDepartment(val || "BCA")}>
-                  <SelectTrigger className="rounded-xl border-border/40 bg-background/50 text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border-border/40">
-                    <SelectItem value="BCA">BCA</SelectItem>
-                    <SelectItem value="BSc IT">BSc IT</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold">Qualification</label>
-                <Input
-                  type="text"
-                  placeholder="e.g. PhD, M.Tech, MCA"
-                  value={qualification}
-                  onChange={(e) => setQualification(e.target.value)}
-                  className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold">Specialization</label>
-                <Input
-                  type="text"
-                  placeholder="e.g. Networks, Machine Learning"
-                  value={specialization}
-                  onChange={(e) => setSpecialization(e.target.value)}
-                  className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs"
-                />
-              </div>
-
-              <div className="space-y-1.5 col-span-2">
-                <label className="text-xs font-semibold">Phone Number</label>
-                <Input
-                  type="text"
-                  placeholder="e.g. +91 9876543210"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs"
-                />
-              </div>
             </div>
 
-            <DialogFooter className="mt-4 gap-2">
+            <DialogFooter className="mt-6 border-t border-border/10 pt-4 gap-2">
               <Button
                 type="button"
                 variant="ghost"
@@ -412,7 +645,7 @@ export default function AdminTeachersPage() {
               <Button
                 type="submit"
                 disabled={createMutation.isPending}
-                className="rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white cursor-pointer"
+                className="rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white cursor-pointer px-5"
               >
                 {createMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Add Faculty
@@ -422,88 +655,225 @@ export default function AdminTeachersPage() {
         </DialogContent>
       </Dialog>
 
-      {/* EDIT DIALOG */}
+      {/* EDIT FACULTY DIALOG */}
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
-        <DialogContent className="max-w-xl rounded-2xl border-border/40 bg-card/95 backdrop-blur-xl">
+        <DialogContent className="max-w-4xl rounded-2xl border-border/40 bg-card/95 backdrop-blur-xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-lg font-bold">Edit Faculty Member</DialogTitle>
+            <DialogTitle className="text-xl font-bold">Edit Faculty Details</DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground mt-1">
-              Modify profiles, qualifications, and department.
+              Modify credentials, primary department, qualifications, and teach subjects.
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleEdit} className="space-y-4 py-2">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5 col-span-2">
-                <label className="text-xs font-semibold">Full Name *</label>
-                <Input
-                  type="text"
-                  required
-                  placeholder="e.g. Prof. Rajesh Sharma"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs"
-                />
+          <form onSubmit={handleEdit} className="space-y-6 py-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+              
+              {/* Credentials */}
+              <div className="space-y-4">
+                <h3 className="text-xs font-bold text-violet-500 uppercase tracking-wider border-b border-border/10 pb-1">Faculty Credentials</h3>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold">Full Name *</label>
+                  <Input
+                    type="text"
+                    required
+                    placeholder="e.g. Prof. Rajesh Sharma"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Employee ID (Read-only)</label>
+                    <Input
+                      type="text"
+                      disabled
+                      value={employeeId}
+                      className="rounded-xl border-border/40 bg-background/30 text-xs font-mono cursor-not-allowed opacity-75 py-2.5"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Email Address *</label>
+                    <Input
+                      type="email"
+                      required
+                      placeholder="teacher@academy-ledger.edu"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Qualification</label>
+                    <Input
+                      type="text"
+                      placeholder="e.g. PhD, M.Tech"
+                      value={qualification}
+                      onChange={(e) => setQualification(e.target.value)}
+                      className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Specialization</label>
+                    <Input
+                      type="text"
+                      placeholder="e.g. Algorithms"
+                      value={specialization}
+                      onChange={(e) => setSpecialization(e.target.value)}
+                      className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Designation</label>
+                    <Input
+                      type="text"
+                      placeholder="e.g. Associate Professor"
+                      value={designation}
+                      onChange={(e) => setDesignation(e.target.value)}
+                      className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Phone Number</label>
+                    <Input
+                      type="text"
+                      placeholder="+91 9876543210"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Joining Date (Read-only)</label>
+                    <Input
+                      type="date"
+                      disabled
+                      value={joiningDate}
+                      className="rounded-xl border-border/40 bg-background/30 text-xs cursor-not-allowed opacity-75 py-2.5"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Status</label>
+                    <SearchableSelect
+                      options={[
+                        { value: "ACTIVE", label: "Active" },
+                        { value: "INACTIVE", label: "Inactive" },
+                      ]}
+                      value={status}
+                      onValueChange={setStatus}
+                    />
+                  </div>
+                </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold">Employee ID (Read-only)</label>
-                <Input
-                  type="text"
-                  disabled
-                  value={employeeId}
-                  className="rounded-xl border-border/40 bg-background/30 text-xs font-mono cursor-not-allowed opacity-75"
-                />
+              {/* Academic Assignments */}
+              <div className="space-y-4">
+                <h3 className="text-xs font-bold text-violet-500 uppercase tracking-wider border-b border-border/10 pb-1">Academic Assignments</h3>
+                
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold">Primary Department *</label>
+                  <SearchableSelect
+                    options={deptOptions}
+                    value={selectedDept}
+                    onValueChange={setSelectedDept}
+                    placeholder="-- Select Department --"
+                    isLoading={setupLoading}
+                  />
+                </div>
+
+                {/* Courses */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold">Teaches in Courses</label>
+                  <div className="border border-border/40 bg-background/30 rounded-xl p-2.5 max-h-[90px] overflow-y-auto space-y-1.5">
+                    {academicSetup?.courses?.map((course: any) => (
+                      <label key={course._id} className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={selectedCourses.includes(course._id)}
+                          onChange={() => toggleCourse(course._id)}
+                          className="h-3.5 w-3.5 rounded text-violet-600 focus:ring-violet-500"
+                        />
+                        <span>{course.code} ({course.name})</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Years */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold">Academic Years</label>
+                  <div className="border border-border/40 bg-background/30 rounded-xl p-2.5 max-h-[90px] overflow-y-auto space-y-1.5">
+                    {academicSetup?.academicYears?.map((year: any) => (
+                      <label key={year._id} className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={selectedYears.includes(year._id)}
+                          onChange={() => toggleYear(year._id)}
+                          className="h-3.5 w-3.5 rounded text-violet-600 focus:ring-violet-500"
+                        />
+                        <span>{year.name}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Subjects */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold">Assigned Subjects (Multi-Select)</label>
+                  <div className="relative mb-1">
+                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground/60" />
+                    <Input
+                      type="text"
+                      placeholder="Search subjects..."
+                      value={subjectSearch}
+                      onChange={(e) => setSubjectSearch(e.target.value)}
+                      className="pl-8 py-1.5 h-8 border-border/40 rounded-lg bg-background/50 focus-visible:ring-violet-500/20 text-xs"
+                    />
+                  </div>
+                  <div className="border border-border/40 bg-background/30 rounded-xl p-2.5 max-h-[140px] overflow-y-auto space-y-2">
+                    {subjectsLoading ? (
+                      <div className="text-center py-4 text-xs text-muted-foreground">Loading...</div>
+                    ) : filteredSubjectsList.length === 0 ? (
+                      <div className="text-center py-4 text-xs text-muted-foreground italic">No matching subjects</div>
+                    ) : (
+                      filteredSubjectsList.map((sub: any) => (
+                        <label key={sub._id} className="flex items-start gap-2 text-xs font-medium cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={selectedSubjects.includes(sub._id)}
+                            onChange={() => toggleSubject(sub._id)}
+                            className="h-3.5 w-3.5 rounded text-violet-600 focus:ring-violet-500 mt-0.5"
+                          />
+                          <div>
+                            <span className="font-bold text-foreground">{sub.code}</span> — {sub.name}
+                            {sub.semester && <div className="text-[10px] text-muted-foreground mt-0.5">{sub.semester}</div>}
+                          </div>
+                        </label>
+                      ))
+                    )}
+                  </div>
+                </div>
+
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold">Department *</label>
-                <Select value={department} onValueChange={(val) => setDepartment(val || "BCA")}>
-                  <SelectTrigger className="rounded-xl border-border/40 bg-background/50 text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border-border/40">
-                    <SelectItem value="BCA">BCA</SelectItem>
-                    <SelectItem value="BSc IT">BSc IT</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold">Qualification</label>
-                <Input
-                  type="text"
-                  placeholder="e.g. PhD, M.Tech, MCA"
-                  value={qualification}
-                  onChange={(e) => setQualification(e.target.value)}
-                  className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold">Specialization</label>
-                <Input
-                  type="text"
-                  placeholder="e.g. Networks, Machine Learning"
-                  value={specialization}
-                  onChange={(e) => setSpecialization(e.target.value)}
-                  className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs"
-                />
-              </div>
-
-              <div className="space-y-1.5 col-span-2">
-                <label className="text-xs font-semibold">Phone Number</label>
-                <Input
-                  type="text"
-                  placeholder="e.g. +91 9876543210"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs"
-                />
-              </div>
             </div>
 
-            <DialogFooter className="mt-4 gap-2">
+            <DialogFooter className="mt-6 border-t border-border/10 pt-4 gap-2">
               <Button
                 type="button"
                 variant="ghost"
@@ -515,7 +885,7 @@ export default function AdminTeachersPage() {
               <Button
                 type="submit"
                 disabled={updateMutation.isPending}
-                className="rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white cursor-pointer"
+                className="rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white cursor-pointer px-5"
               >
                 {updateMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Save Changes

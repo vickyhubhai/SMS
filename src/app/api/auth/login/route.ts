@@ -5,11 +5,15 @@ import { connectToDatabase } from "@/lib/mongodb";
 import Profile from "@/lib/models/profiles";
 import Student from "@/lib/models/students";
 import Teacher from "@/lib/models/teachers";
+import Role from "@/lib/models/roles";
 import ActivityLog from "@/lib/models/activity-logs";
 import { generatePublicId } from "@/lib/utils/nanoid";
+import { logger } from "@/lib/logger";
 
 export async function POST(request: NextRequest) {
   try {
+    await connectToDatabase();
+    
     const body = await request.json();
     const { email, password, enrollmentNumber } = body;
     const identifier = (email || enrollmentNumber || "").toLowerCase().trim();
@@ -21,7 +25,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    await connectToDatabase();
+    logger.info(`Login attempt initiated for: ${identifier}`);
 
     let session: any = null;
     let hashedPassword = "";
@@ -35,27 +39,40 @@ export async function POST(request: NextRequest) {
         { enrollment_number: identifier }, 
         { email: identifier }
       ] 
-    });
+    })
+    .populate("department")
+    .populate("course")
+    .populate("academic_year")
+    .populate("semester")
+    .populate("section")
+    .populate("batch");
 
     if (student) {
-      const profile = await Profile.findOne({ id: student.id });
+      const profile = await Profile.findOne({ id: student.id }).populate("role");
       profileId = student.id;
       hashedPassword = student.password || "";
       isActive = student.accountStatus === "ACTIVE";
       mustChangePassword = student.mustChangePassword;
       
+      const roleName = (profile?.role as any)?.name || "student";
+
       session = {
         id: student.id,
-        role: "student",
+        role: roleName,
         name: profile?.name || "Student",
         email: student.email || student.enrollment_number,
         avatar: profile?.avatar,
-        department: student.department,
-        academicYear: student.academic_year,
+        department: (student.department as any)?.code || "",
+        course: (student.course as any)?.code || "",
+        academicYear: (student.academic_year as any)?.name || "",
+        semester: (student.semester as any)?.name || "",
+        section: (student.section as any)?.name || "",
+        batch: (student.batch as any)?.name || "",
         mustChangePassword: student.mustChangePassword
       };
 
       if (student.accountStatus === "SUSPENDED") {
+        logger.warn(`Login failed: Suspended student account ${identifier}`);
         return NextResponse.json(
           { success: false, error: "Account Suspended. Contact administrator." },
           { status: 403 }
@@ -63,31 +80,35 @@ export async function POST(request: NextRequest) {
       }
     } else {
       // 2. Fallback to Profile for Admin/Teacher
-      const profile = await Profile.findOne({ email: identifier });
+      const profile = await Profile.findOne({ email: identifier }).populate("role");
       if (profile) {
         profileId = profile.id;
         hashedPassword = profile.password_hash || "";
         isActive = profile.is_active;
-        mustChangePassword = false; // Teachers/Admins don't have this in current schema
+        mustChangePassword = false;
 
-        let department: string | undefined;
-        if (profile.role === "teacher") {
-          const teacher = await Teacher.findOne({ id: profile.id });
-          department = teacher?.department;
+        const roleName = (profile.role as any)?.name || "admin";
+        let departmentCode = "";
+        let teacherObj: any = null;
+
+        if (roleName === "teacher") {
+          teacherObj = await Teacher.findOne({ id: profile.id }).populate("department");
+          departmentCode = (teacherObj?.department as any)?.code || "";
         }
 
         session = {
           id: profile.id,
-          role: profile.role,
+          role: roleName,
           name: profile.name,
           email: profile.email,
           avatar: profile.avatar,
-          department,
+          department: departmentCode,
         };
       }
     }
 
     if (!session) {
+      logger.warn(`Login failed: No profile matched credentials for ${identifier}`);
       return NextResponse.json(
         { success: false, error: "Invalid credentials" },
         { status: 401 }
@@ -95,6 +116,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (!isActive) {
+      logger.warn(`Login failed: Account disabled for ${identifier}`);
       return NextResponse.json(
         { success: false, error: "Account Disabled. Contact administrator." },
         { status: 403 }
@@ -110,7 +132,9 @@ export async function POST(request: NextRequest) {
         user_name: session.name,
         action: "Failed Login",
         details: `Failed login attempt for ${identifier}`,
+        created_at: new Date(),
       });
+      logger.warn(`Login failed: Incorrect password for ${identifier}`);
       return NextResponse.json(
         { success: false, error: "Incorrect Password" },
         { status: 401 }
@@ -129,7 +153,10 @@ export async function POST(request: NextRequest) {
       user_name: session.name,
       action: "Login",
       details: `Successful login as ${session.role}`,
+      created_at: new Date(),
     });
+
+    logger.info(`Login successful: Authenticated ${session.name} as ${session.role}`);
 
     const secret = new TextEncoder().encode(process.env.JWT_SECRET || 'your-super-secret-jwt-key-min-32-chars');
     const alg = 'HS256';
@@ -151,8 +178,8 @@ export async function POST(request: NextRequest) {
     });
 
     return response;
-  } catch (error) {
-    console.error("Login error:", error);
+  } catch (error: any) {
+    logger.error("Login route failed with internal error:", error);
     return NextResponse.json(
       { success: false, error: "Internal server error" },
       { status: 500 }

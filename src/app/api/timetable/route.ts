@@ -3,6 +3,7 @@ import { connectToDatabase } from "@/lib/mongodb";
 import Timetable from "@/lib/models/timetable";
 import Subject from "@/lib/models/subjects";
 import Profile from "@/lib/models/profiles";
+import { logger } from "@/lib/logger";
 
 export async function GET(request: NextRequest) {
   try {
@@ -10,38 +11,56 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const department = searchParams.get("department");
     const academicYear = searchParams.get("academicYear");
-    const teacherId = searchParams.get("teacherId");
+    const teacherId = searchParams.get("teacherId"); // custom Profile string ID
     const day = searchParams.get("day");
 
     const filter: any = {};
-    if (department) filter.department = department;
-    if (academicYear) filter.academic_year = academicYear;
-    if (teacherId) filter.teacher_id = teacherId;
+    if (department && department !== "ALL" && department !== "undefined") filter.department = department;
+    if (academicYear && academicYear !== "ALL" && academicYear !== "undefined") filter.academic_year = academicYear;
+    
+    if (teacherId && teacherId !== "ALL" && teacherId !== "undefined") {
+      const prof = await Profile.findOne({ id: teacherId }).lean();
+      if (prof) {
+        filter.teacher_id = prof._id;
+      } else {
+        return NextResponse.json([], { status: 200 });
+      }
+    }
+    
     if (day) filter.day = day;
 
-    const list = await Timetable.find(filter).sort({ start_time: 1 }).lean();
-
-    const subjectIds = Array.from(new Set(list.map((item) => item.subject_id)));
-    const teacherIds = Array.from(new Set(list.map((item) => item.teacher_id)));
-
-    const [subjects, profiles] = await Promise.all([
-      Subject.find({ id: { $in: subjectIds } }).lean(),
-      Profile.find({ id: { $in: teacherIds } }).lean(),
-    ]);
+    const list = await Timetable.find(filter)
+      .populate("department")
+      .populate("academic_year")
+      .populate("subject_id")
+      .populate("teacher_id")
+      .sort({ start_time: 1 })
+      .lean();
 
     const results = list.map((item) => {
-      const sub = subjects.find((s) => s.id === item.subject_id);
-      const teacherProfile = profiles.find((p) => p.id === item.teacher_id);
+      const sub = item.subject_id as any;
+      const teacherProfile = item.teacher_id as any;
       return {
         ...item,
-        subjects: sub || null,
-        profiles: teacherProfile || null,
+        department: (item.department as any)?.code || "",
+        academic_year: (item.academic_year as any)?.name || "",
+        subject_id: sub?._id || "",
+        teacher_id: teacherProfile?.id || "",
+        subjects: sub ? {
+          id: sub.id,
+          name: sub.name,
+          code: sub.code,
+        } : null,
+        profiles: teacherProfile ? {
+          name: teacherProfile.name,
+          email: teacherProfile.email,
+        } : null,
       };
     });
 
     return NextResponse.json(results, { status: 200 });
   } catch (error: any) {
-    console.error("GET timetable error:", error);
+    logger.error("GET timetable error:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
