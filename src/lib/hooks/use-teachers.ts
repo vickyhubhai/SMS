@@ -31,9 +31,15 @@ export function useCreateTeacher() {
       name: string;
       employee_id: string;
       department: string;
+      courses?: string[];
+      academic_years?: string[];
+      subjects?: string[];
       qualification?: string;
       specialization?: string;
+      designation?: string;
       phone?: string;
+      joining_date?: string;
+      status?: string;
     }) => {
       const response = await fetch("/api/teachers", {
         method: "POST",
@@ -67,8 +73,13 @@ export function useUpdateTeacher() {
       email?: string;
       phone?: string;
       department?: string;
+      courses?: string[];
+      academic_years?: string[];
+      subjects?: string[];
       qualification?: string;
       specialization?: string;
+      designation?: string;
+      status?: string;
     }) => {
       const response = await fetch(`/api/teachers/${data.id}`, {
         method: "PUT",

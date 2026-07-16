@@ -1,16 +1,17 @@
-import mongoose, { Schema, Document, Model } from "mongoose";
+import mongoose, { Schema, Document, Model, Types } from "mongoose";
 
 export interface IProfile extends Document {
   id: string; // custom public ID e.g. usr_admin, STU_..., TCH_...
   email: string;
   password_hash: string;
   name: string;
-  role: "student" | "teacher" | "admin";
+  role: Types.ObjectId; // references Role
   avatar?: string;
   is_active: boolean;
   created_at: Date;
   updated_at: Date;
 }
+
 
 const ProfileSchema = new Schema<IProfile>(
   {
@@ -18,7 +19,7 @@ const ProfileSchema = new Schema<IProfile>(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     password_hash: { type: String, required: true },
     name: { type: String, required: true },
-    role: { type: String, enum: ["student", "teacher", "admin"], required: true },
+    role: { type: Schema.Types.ObjectId, ref: "Role", required: true },
     avatar: { type: String },
     is_active: { type: Boolean, default: true },
   },
@@ -34,3 +35,4 @@ const Profile: Model<IProfile> =
   mongoose.models.Profile || mongoose.model<IProfile>("Profile", ProfileSchema);
 
 export default Profile;
+

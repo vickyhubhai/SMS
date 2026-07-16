@@ -1,6 +1,60 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+// ===== ACADEMIC SETUP DATA =====
+export interface AcademicSetupData {
+  departments: any[];
+  courses: any[];
+  academicYears: any[];
+  semesters: any[];
+  sections: any[];
+  batches: any[];
+  roles: any[];
+}
+
+export function useAcademicSetup() {
+  return useQuery({
+    queryKey: ["academic-setup"],
+    queryFn: async () => {
+      const response = await fetch("/api/academic-setup");
+      if (!response.ok) {
+        throw new Error("Failed to fetch academic configuration details");
+      }
+      const result = await response.json();
+      if (!result.success) {
+        throw new Error(result.error || "Failed to load academic setup");
+      }
+      return result.data as AcademicSetupData;
+    },
+    staleTime: 5 * 60 * 1000, // 5 minutes cache
+  });
+}
+
+// ===== FORGOT PASSWORD =====
+export function useForgotPassword() {
+  return useMutation({
+    mutationFn: async (email: string) => {
+      const response = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || "Failed to submit forgot password request");
+      }
+      return result;
+    },
+    onSuccess: (data) => {
+      toast.success(data.message || "Reset request submitted successfully!");
+    },
+    onError: (error: any) => {
+      toast.error(error.message || "Failed to submit request");
+    },
+  });
+}
+
 // ===== TIMETABLE =====
 export function useTimetable(filters?: {
   department?: string;
