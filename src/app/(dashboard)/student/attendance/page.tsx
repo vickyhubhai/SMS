@@ -12,7 +12,7 @@ export default function StudentAttendancePage() {
   const user = useAuthStore((s) => s.user);
 
   // Queries
-  const { data: records, isLoading } = useAttendanceRecords({
+  const { data: attendanceResponse, isLoading } = useAttendanceRecords({
     studentId: user?.id,
   });
 
@@ -50,7 +50,7 @@ export default function StudentAttendancePage() {
     );
   }
 
-  const logs = records || [];
+  const logs = (attendanceResponse as any)?.results || (Array.isArray(attendanceResponse) ? attendanceResponse : []) || [];
 
   return (
     <motion.div

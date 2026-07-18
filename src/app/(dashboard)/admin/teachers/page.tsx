@@ -16,6 +16,8 @@ import {
   GraduationCap,
   Award,
   BookOpen,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { useTeachers, useCreateTeacher, useUpdateTeacher, useDeleteTeacher } from "@/lib/hooks/use-teachers";
 import { useSubjects } from "@/lib/hooks/use-attendance";
@@ -25,6 +27,7 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { SearchableSelect } from "@/components/shared/searchable-select";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
@@ -54,6 +57,8 @@ export default function AdminTeachersPage() {
   const [status, setStatus] = useState("ACTIVE");
 
   // Multiple selection arrays
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [selectedDept, setSelectedDept] = useState("");
   const [selectedCourses, setSelectedCourses] = useState<string[]>([]);
   const [selectedYears, setSelectedYears] = useState<string[]>([]);
@@ -61,6 +66,10 @@ export default function AdminTeachersPage() {
 
   // Search lists
   const [subjectSearch, setSubjectSearch] = useState("");
+
+  // Weak password check
+  const weakPasswords = ["teacher@123", "password", "123456", "admin@123", "student@123", "password123", "qwerty", "letmein", "welcome", "monkey"];
+  const isWeakPassword = weakPasswords.includes(password.toLowerCase());
 
   // Queries
   const { data: academicSetup, isLoading: setupLoading } = useAcademicSetup();
@@ -77,8 +86,8 @@ export default function AdminTeachersPage() {
   const handleOpenCreate = () => {
     setName("");
     setEmail("");
-    setPassword("Teacher@123");
-    setConfirmPassword("Teacher@123");
+    setPassword("");
+    setConfirmPassword("");
     setEmployeeId(`EMP-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`);
     setQualification("");
     setSpecialization("");
@@ -92,6 +101,8 @@ export default function AdminTeachersPage() {
     setSelectedYears([]);
     setSelectedSubjects([]);
     setSubjectSearch("");
+    setShowPassword(false);
+    setShowConfirmPassword(false);
     
     setCreateOpen(true);
   };
@@ -398,9 +409,9 @@ export default function AdminTeachersPage() {
           </DialogHeader>
 
           <form onSubmit={handleCreate} className="space-y-6 py-2">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+            <div className="space-y-6">
               
-              {/* Left Column — Credentials */}
+              {/* Faculty Credentials — Top Section */}
               <div className="space-y-4">
                 <h3 className="text-xs font-bold text-violet-500 uppercase tracking-wider border-b border-border/10 pb-1">Faculty Credentials</h3>
 
@@ -416,57 +427,75 @@ export default function AdminTeachersPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold">Employee ID *</label>
-                    <Input
-                      type="text"
-                      required
-                      placeholder="e.g. EMP-2026-101"
-                      value={employeeId}
-                      onChange={(e) => setEmployeeId(e.target.value)}
-                      className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs font-mono py-2.5"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold">Email Address *</label>
-                    <Input
-                      type="email"
-                      required
-                      placeholder="teacher@academy-ledger.edu"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
-                    />
-                  </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold">Employee ID *</label>
+                  <Input
+                    type="text"
+                    disabled
+                    value={employeeId}
+                    className="rounded-xl border-border/40 bg-background/30 text-xs font-mono cursor-not-allowed opacity-75 py-2.5"
+                  />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold">Password *</label>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold">Email Address *</label>
+                  <Input
+                    type="email"
+                    required
+                    placeholder="teacher@academy-ledger.edu"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold">Password *</label>
+                  <div className="relative">
                     <Input
-                      type="password"
+                      type={showPassword ? "text" : "password"}
                       required
-                      placeholder="Password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs font-mono py-2.5"
+                        placeholder="e.g. teacher@123"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs font-mono py-2.5 pr-10"
                     />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                    {password && isWeakPassword && (
+                      <p className="text-[11px] text-rose-500 font-medium mt-1">This password is too common. Please choose a stronger password.</p>
+                    )}
                   </div>
 
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold">Confirm Password *</label>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold">Confirm Password *</label>
+                  <div className="relative">
                     <Input
-                      type="password"
+                      type={showConfirmPassword ? "text" : "password"}
                       required
-                      placeholder="Confirm password"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs font-mono py-2.5"
+                        placeholder="e.g. teacher@123"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs font-mono py-2.5 pr-10"
                     />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                    {confirmPassword && password !== confirmPassword && (
+                      <p className="text-[11px] text-rose-500 font-medium mt-1">Passwords do not match</p>
+                    )}
                   </div>
-                </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
@@ -541,7 +570,7 @@ export default function AdminTeachersPage() {
                 </div>
               </div>
 
-              {/* Right Column — Multi Select Assignments */}
+              {/* Academic Assignments — Bottom Section */}
               <div className="space-y-4">
                 <h3 className="text-xs font-bold text-violet-500 uppercase tracking-wider border-b border-border/10 pb-1">Academic Assignments</h3>
                 
@@ -556,29 +585,31 @@ export default function AdminTeachersPage() {
                   />
                 </div>
 
-                {/* Courses Multi-Select */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold">Teaches in Courses</label>
-                  <div className="border border-border/40 bg-background/30 rounded-xl p-2.5 max-h-[90px] overflow-y-auto space-y-1.5">
-                    {academicSetup?.courses?.map((course: any) => (
-                      <label key={course._id} className="flex items-center gap-2 text-xs font-medium cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={selectedCourses.includes(course._id)}
-                          onChange={() => toggleCourse(course._id)}
-                          className="h-3.5 w-3.5 rounded text-violet-600 focus:ring-violet-500"
-                        />
-                        <span>{course.code} ({course.name})</span>
-                      </label>
-                    ))}
+                {/* Courses and Years side by side */}
+                <div className="grid grid-cols-2 gap-4">
+                  {/* Courses Multi-Select */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Teaches in Courses</label>
+                    <div className="border border-border/40 bg-background/30 rounded-xl p-2.5 max-h-[90px] overflow-y-auto space-y-1.5">
+                      {academicSetup?.courses?.map((course: any) => (
+                        <label key={course._id} className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={selectedCourses.includes(course._id)}
+                            onChange={() => toggleCourse(course._id)}
+                            className="h-3.5 w-3.5 rounded text-violet-600 focus:ring-violet-500"
+                          />
+                          <span>{course.code} ({course.name})</span>
+                        </label>
+                      ))}
+                    </div>
                   </div>
-                </div>
 
-                {/* Years Multi-Select */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold">Academic Years</label>
-                  <div className="border border-border/40 bg-background/30 rounded-xl p-2.5 max-h-[90px] overflow-y-auto space-y-1.5">
-                    {academicSetup?.academicYears?.map((year: any) => (
+                  {/* Years Multi-Select */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Academic Years</label>
+                    <div className="border border-border/40 bg-background/30 rounded-xl p-2.5 max-h-[90px] overflow-y-auto space-y-1.5">
+                      {academicSetup?.academicYears?.map((year: any) => (
                       <label key={year._id} className="flex items-center gap-2 text-xs font-medium cursor-pointer">
                         <input
                           type="checkbox"
@@ -589,6 +620,7 @@ export default function AdminTeachersPage() {
                         <span>{year.name}</span>
                       </label>
                     ))}
+                    </div>
                   </div>
                 </div>
 
@@ -642,14 +674,46 @@ export default function AdminTeachersPage() {
               >
                 Cancel
               </Button>
-              <Button
-                type="submit"
-                disabled={createMutation.isPending}
-                className="rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white cursor-pointer px-5"
-              >
-                {createMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Add Faculty
-              </Button>
+              {(() => {
+                const isDisabled = createMutation.isPending || !name || !email || !password || !confirmPassword || !selectedDept || password !== confirmPassword || isWeakPassword;
+                const missingFields: string[] = [];
+                if (!name) missingFields.push("Full Name");
+                if (!email) missingFields.push("Email");
+                if (!password) missingFields.push("Password");
+                if (!confirmPassword) missingFields.push("Confirm Password");
+                if (!selectedDept) missingFields.push("Primary Department");
+                if (password && confirmPassword && password !== confirmPassword) missingFields.push("Passwords do not match");
+                if (password && isWeakPassword) missingFields.push("Password is too common");
+
+                const tooltipMsg = missingFields.length > 0
+                  ? `Missing: ${missingFields.join(", ")}`
+                  : "";
+
+                if (isDisabled) {
+                  return (
+                    <Tooltip>
+                      <TooltipTrigger render={<Button
+                        type="submit"
+                        disabled
+                        className="rounded-xl text-xs font-semibold bg-violet-600 text-white px-5 opacity-50 cursor-not-allowed"
+                      />}>
+                        {createMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Add Faculty
+                      </TooltipTrigger>
+                      <TooltipContent>{tooltipMsg}</TooltipContent>
+                    </Tooltip>
+                  );
+                }
+
+                return (
+                  <Button
+                    type="submit"
+                    className="rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white cursor-pointer px-5"
+                  >
+                    Add Faculty
+                  </Button>
+                );
+              })()}
             </DialogFooter>
           </form>
         </DialogContent>
@@ -666,9 +730,9 @@ export default function AdminTeachersPage() {
           </DialogHeader>
 
           <form onSubmit={handleEdit} className="space-y-6 py-2">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+            <div className="space-y-6">
               
-              {/* Credentials */}
+              {/* Faculty Credentials — Top Section */}
               <div className="space-y-4">
                 <h3 className="text-xs font-bold text-violet-500 uppercase tracking-wider border-b border-border/10 pb-1">Faculty Credentials</h3>
 
@@ -684,52 +748,48 @@ export default function AdminTeachersPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold">Employee ID (Read-only)</label>
-                    <Input
-                      type="text"
-                      disabled
-                      value={employeeId}
-                      className="rounded-xl border-border/40 bg-background/30 text-xs font-mono cursor-not-allowed opacity-75 py-2.5"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold">Email Address *</label>
-                    <Input
-                      type="email"
-                      required
-                      placeholder="teacher@academy-ledger.edu"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
-                    />
-                  </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold">Employee ID (Read-only)</label>
+                  <Input
+                    type="text"
+                    disabled
+                    value={employeeId}
+                    className="rounded-xl border-border/40 bg-background/30 text-xs font-mono cursor-not-allowed opacity-75 py-2.5"
+                  />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold">Qualification</label>
-                    <Input
-                      type="text"
-                      placeholder="e.g. PhD, M.Tech"
-                      value={qualification}
-                      onChange={(e) => setQualification(e.target.value)}
-                      className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
-                    />
-                  </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold">Email Address *</label>
+                  <Input
+                    type="email"
+                    required
+                    placeholder="teacher@academy-ledger.edu"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
+                  />
+                </div>
 
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold">Specialization</label>
-                    <Input
-                      type="text"
-                      placeholder="e.g. Algorithms"
-                      value={specialization}
-                      onChange={(e) => setSpecialization(e.target.value)}
-                      className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
-                    />
-                  </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold">Qualification</label>
+                  <Input
+                    type="text"
+                    placeholder="e.g. PhD, M.Tech"
+                    value={qualification}
+                    onChange={(e) => setQualification(e.target.value)}
+                    className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold">Specialization</label>
+                  <Input
+                    type="text"
+                    placeholder="e.g. Algorithms"
+                    value={specialization}
+                    onChange={(e) => setSpecialization(e.target.value)}
+                    className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
+                  />
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
@@ -781,7 +841,7 @@ export default function AdminTeachersPage() {
                 </div>
               </div>
 
-              {/* Academic Assignments */}
+              {/* Academic Assignments — Bottom Section */}
               <div className="space-y-4">
                 <h3 className="text-xs font-bold text-violet-500 uppercase tracking-wider border-b border-border/10 pb-1">Academic Assignments</h3>
                 
@@ -796,39 +856,42 @@ export default function AdminTeachersPage() {
                   />
                 </div>
 
-                {/* Courses */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold">Teaches in Courses</label>
-                  <div className="border border-border/40 bg-background/30 rounded-xl p-2.5 max-h-[90px] overflow-y-auto space-y-1.5">
-                    {academicSetup?.courses?.map((course: any) => (
-                      <label key={course._id} className="flex items-center gap-2 text-xs font-medium cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={selectedCourses.includes(course._id)}
-                          onChange={() => toggleCourse(course._id)}
-                          className="h-3.5 w-3.5 rounded text-violet-600 focus:ring-violet-500"
-                        />
-                        <span>{course.code} ({course.name})</span>
-                      </label>
-                    ))}
+                {/* Courses and Years side by side */}
+                <div className="grid grid-cols-2 gap-4">
+                  {/* Courses */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Teaches in Courses</label>
+                    <div className="border border-border/40 bg-background/30 rounded-xl p-2.5 max-h-[90px] overflow-y-auto space-y-1.5">
+                      {academicSetup?.courses?.map((course: any) => (
+                        <label key={course._id} className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={selectedCourses.includes(course._id)}
+                            onChange={() => toggleCourse(course._id)}
+                            className="h-3.5 w-3.5 rounded text-violet-600 focus:ring-violet-500"
+                          />
+                          <span>{course.code} ({course.name})</span>
+                        </label>
+                      ))}
+                    </div>
                   </div>
-                </div>
 
-                {/* Years */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold">Academic Years</label>
-                  <div className="border border-border/40 bg-background/30 rounded-xl p-2.5 max-h-[90px] overflow-y-auto space-y-1.5">
-                    {academicSetup?.academicYears?.map((year: any) => (
-                      <label key={year._id} className="flex items-center gap-2 text-xs font-medium cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={selectedYears.includes(year._id)}
-                          onChange={() => toggleYear(year._id)}
-                          className="h-3.5 w-3.5 rounded text-violet-600 focus:ring-violet-500"
-                        />
-                        <span>{year.name}</span>
-                      </label>
-                    ))}
+                  {/* Years */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Academic Years</label>
+                    <div className="border border-border/40 bg-background/30 rounded-xl p-2.5 max-h-[90px] overflow-y-auto space-y-1.5">
+                      {academicSetup?.academicYears?.map((year: any) => (
+                        <label key={year._id} className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={selectedYears.includes(year._id)}
+                            onChange={() => toggleYear(year._id)}
+                            className="h-3.5 w-3.5 rounded text-violet-600 focus:ring-violet-500"
+                          />
+                          <span>{year.name}</span>
+                        </label>
+                      ))}
+                    </div>
                   </div>
                 </div>
 
@@ -882,14 +945,42 @@ export default function AdminTeachersPage() {
               >
                 Cancel
               </Button>
-              <Button
-                type="submit"
-                disabled={updateMutation.isPending}
-                className="rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white cursor-pointer px-5"
-              >
-                {updateMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Save Changes
-              </Button>
+              {(() => {
+                const isDisabled = updateMutation.isPending || !name || !email || !selectedDept;
+                const missingFields: string[] = [];
+                if (!name) missingFields.push("Full Name");
+                if (!email) missingFields.push("Email Address");
+                if (!selectedDept) missingFields.push("Primary Department");
+
+                const tooltipMsg = missingFields.length > 0
+                  ? `Missing: ${missingFields.join(", ")}`
+                  : "";
+
+                if (isDisabled) {
+                  return (
+                    <Tooltip>
+                      <TooltipTrigger render={<Button
+                        type="submit"
+                        disabled
+                        className="rounded-xl text-xs font-semibold bg-violet-600 text-white px-5 opacity-50 cursor-not-allowed"
+                      />}>
+                        {updateMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Save Changes
+                      </TooltipTrigger>
+                      <TooltipContent>{tooltipMsg}</TooltipContent>
+                    </Tooltip>
+                  );
+                }
+
+                return (
+                  <Button
+                    type="submit"
+                    className="rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white cursor-pointer px-5"
+                  >
+                    Save Changes
+                  </Button>
+                );
+              })()}
             </DialogFooter>
           </form>
         </DialogContent>

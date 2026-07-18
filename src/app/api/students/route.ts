@@ -22,10 +22,26 @@ export async function GET(request: NextRequest) {
     const queryFilter: any = {};
     if (department && department !== "ALL" && department !== "undefined") queryFilter.department = department;
     if (course && course !== "ALL" && course !== "undefined") queryFilter.course = course;
-    if (academicYear && academicYear !== "ALL" && academicYear !== "undefined") queryFilter.academic_year = academicYear;
-    if (semester && semester !== "ALL" && semester !== "undefined") queryFilter.semester = semester;
-    if (section && section !== "ALL" && section !== "undefined") queryFilter.section = section;
-    if (batch && batch !== "ALL" && batch !== "undefined") queryFilter.batch = batch;
+    if (academicYear && academicYear !== "ALL" && academicYear !== "undefined") {
+      if (academicYear.match(/^[0-9a-fA-F]{24}$/)) {
+        queryFilter.academic_year = academicYear;
+      }
+    }
+    if (semester && semester !== "ALL" && semester !== "undefined") {
+      if (semester.match(/^[0-9a-fA-F]{24}$/)) {
+        queryFilter.semester = semester;
+      }
+    }
+    if (section && section !== "ALL" && section !== "undefined") {
+      if (section.match(/^[0-9a-fA-F]{24}$/)) {
+        queryFilter.section = section;
+      }
+    }
+    if (batch && batch !== "ALL" && batch !== "undefined") {
+      if (batch.match(/^[0-9a-fA-F]{24}$/)) {
+        queryFilter.batch = batch;
+      }
+    }
 
     const students = await Student.find(queryFilter)
       .populate("department")

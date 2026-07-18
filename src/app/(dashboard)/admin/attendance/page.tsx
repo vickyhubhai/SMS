@@ -49,7 +49,7 @@ export default function AdminAttendancePage() {
 
   // Queries
   const { data: academicSetup, isLoading: setupLoading } = useAcademicSetup();
-  const { data: records, isLoading: recordsLoading, refetch } = useAttendanceRecords({
+  const { data: attendanceResponse, isLoading: recordsLoading, refetch } = useAttendanceRecords({
     department: selectedDept === "ALL" ? undefined : selectedDept,
     course: selectedCourse === "ALL" ? undefined : selectedCourse,
     academicYear: selectedYear === "ALL" ? undefined : selectedYear,
@@ -60,6 +60,8 @@ export default function AdminAttendancePage() {
     startDate: startDate || undefined,
     endDate: endDate || undefined,
   });
+
+  const records = (attendanceResponse as any)?.results || (Array.isArray(attendanceResponse) ? attendanceResponse : []) || [];
 
   const updateMutation = useUpdateSingleAttendance();
   const deleteMutation = useDeleteSingleAttendance();

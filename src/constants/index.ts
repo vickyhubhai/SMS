@@ -91,6 +91,7 @@ export const ADMIN_NAV = [
   { label: "Departments", href: "/departments", icon: "Building2" },
   { label: "Subjects", href: "/subjects", icon: "BookOpen" },
   { label: "Attendance", href: "/attendance", icon: "CalendarCheck" },
+  { label: "Attendance History", href: "/attendance-history", icon: "History" },
   { label: "Analytics", href: "/analytics", icon: "BarChart3" },
   { label: "Reports", href: "/reports", icon: "FileBarChart" },
   { label: "Users", href: "/users", icon: "UserCog" },

@@ -18,7 +18,8 @@ export default function TeacherReportsPage() {
 
   // Queries
   const { data: stats } = useTeacherStats(user?.id);
-  const { data: records, isLoading: recordsLoading } = useAttendanceRecords({ markedBy: user?.id });
+  const { data: attendanceResponse, isLoading: recordsLoading } = useAttendanceRecords({ markedBy: user?.id });
+  const records = (attendanceResponse as any)?.results || (Array.isArray(attendanceResponse) ? attendanceResponse : []) || [];
   const { data: students } = useStudents({ department: stats?.department, academicYear });
 
   const handleExport = () => {

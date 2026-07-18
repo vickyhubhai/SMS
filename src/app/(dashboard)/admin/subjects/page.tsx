@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SearchableSelect } from "@/components/shared/searchable-select";
 import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { toast } from "sonner";
 
 export default function AdminSubjectsPage() {
@@ -429,42 +430,40 @@ export default function AdminSubjectsPage() {
               />
             </div>
 
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold">Subject Code *</label>
+              <Input
+                type="text"
+                required
+                placeholder="e.g. BCA-305"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs font-mono uppercase py-2.5"
+              />
+            </div>
+
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold">Subject Code *</label>
+                <label className="text-xs font-semibold">Credits *</label>
                 <Input
-                  type="text"
+                  type="number"
+                  min="1"
+                  max="10"
                   required
-                  placeholder="e.g. BCA-305"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs font-mono uppercase py-2.5"
+                  value={credits}
+                  onChange={(e) => setCredits(e.target.value)}
+                  className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
                 />
               </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold">Credits *</label>
-                  <Input
-                    type="number"
-                    min="1"
-                    max="10"
-                    required
-                    value={credits}
-                    onChange={(e) => setCredits(e.target.value)}
-                    className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold">Hours</label>
-                  <Input
-                    type="number"
-                    min="0"
-                    value={lectureHours}
-                    onChange={(e) => setLectureHours(e.target.value)}
-                    className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
-                  />
-                </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold">Hours</label>
+                <Input
+                  type="number"
+                  min="0"
+                  value={lectureHours}
+                  onChange={(e) => setLectureHours(e.target.value)}
+                  className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
+                />
               </div>
             </div>
 
@@ -538,14 +537,46 @@ export default function AdminSubjectsPage() {
               >
                 Cancel
               </Button>
-              <Button
-                type="submit"
-                disabled={createMutation.isPending}
-                className="rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white cursor-pointer px-5"
-              >
-                {createMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Create Subject
-              </Button>
+              {(() => {
+                const isDisabled = createMutation.isPending || !name || !code || !credits || !selectedDept || !selectedCourse || !selectedYear || !selectedSem;
+                const missingFields: string[] = [];
+                if (!name) missingFields.push("Subject Name");
+                if (!code) missingFields.push("Subject Code");
+                if (!credits) missingFields.push("Credits");
+                if (!selectedDept) missingFields.push("Department");
+                if (!selectedCourse) missingFields.push("Course");
+                if (!selectedYear) missingFields.push("Academic Year");
+                if (!selectedSem) missingFields.push("Semester");
+
+                const tooltipMsg = missingFields.length > 0
+                  ? `Missing: ${missingFields.join(", ")}`
+                  : "";
+
+                if (isDisabled) {
+                  return (
+                    <Tooltip>
+                      <TooltipTrigger render={<Button
+                        type="submit"
+                        disabled
+                        className="rounded-xl text-xs font-semibold bg-violet-600 text-white px-5 opacity-50 cursor-not-allowed"
+                      />}>
+                        {createMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Create Subject
+                      </TooltipTrigger>
+                      <TooltipContent>{tooltipMsg}</TooltipContent>
+                    </Tooltip>
+                  );
+                }
+
+                return (
+                  <Button
+                    type="submit"
+                    className="rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white cursor-pointer px-5"
+                  >
+                    Create Subject
+                  </Button>
+                );
+              })()}
             </DialogFooter>
           </form>
         </DialogContent>
@@ -574,42 +605,40 @@ export default function AdminSubjectsPage() {
               />
             </div>
 
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold">Subject Code *</label>
+              <Input
+                type="text"
+                required
+                placeholder="e.g. BCA-305"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs font-mono uppercase py-2.5"
+              />
+            </div>
+
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold">Subject Code *</label>
+                <label className="text-xs font-semibold">Credits *</label>
                 <Input
-                  type="text"
+                  type="number"
+                  min="1"
+                  max="10"
                   required
-                  placeholder="e.g. BCA-305"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs font-mono uppercase py-2.5"
+                  value={credits}
+                  onChange={(e) => setCredits(e.target.value)}
+                  className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
                 />
               </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold">Credits *</label>
-                  <Input
-                    type="number"
-                    min="1"
-                    max="10"
-                    required
-                    value={credits}
-                    onChange={(e) => setCredits(e.target.value)}
-                    className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold">Hours</label>
-                  <Input
-                    type="number"
-                    min="0"
-                    value={lectureHours}
-                    onChange={(e) => setLectureHours(e.target.value)}
-                    className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
-                  />
-                </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold">Hours</label>
+                <Input
+                  type="number"
+                  min="0"
+                  value={lectureHours}
+                  onChange={(e) => setLectureHours(e.target.value)}
+                  className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
+                />
               </div>
             </div>
 
@@ -697,14 +726,46 @@ export default function AdminSubjectsPage() {
               >
                 Cancel
               </Button>
-              <Button
-                type="submit"
-                disabled={updateMutation.isPending}
-                className="rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white cursor-pointer px-5"
-              >
-                {updateMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Save Changes
-              </Button>
+              {(() => {
+                const isDisabled = updateMutation.isPending || !name || !code || !credits || !selectedDept || !selectedCourse || !selectedYear || !selectedSem;
+                const missingFields: string[] = [];
+                if (!name) missingFields.push("Subject Name");
+                if (!code) missingFields.push("Subject Code");
+                if (!credits) missingFields.push("Credits");
+                if (!selectedDept) missingFields.push("Department");
+                if (!selectedCourse) missingFields.push("Course");
+                if (!selectedYear) missingFields.push("Academic Year");
+                if (!selectedSem) missingFields.push("Semester");
+
+                const tooltipMsg = missingFields.length > 0
+                  ? `Missing: ${missingFields.join(", ")}`
+                  : "";
+
+                if (isDisabled) {
+                  return (
+                    <Tooltip>
+                      <TooltipTrigger render={<Button
+                        type="submit"
+                        disabled
+                        className="rounded-xl text-xs font-semibold bg-violet-600 text-white px-5 opacity-50 cursor-not-allowed"
+                      />}>
+                        {updateMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Save Changes
+                      </TooltipTrigger>
+                      <TooltipContent>{tooltipMsg}</TooltipContent>
+                    </Tooltip>
+                  );
+                }
+
+                return (
+                  <Button
+                    type="submit"
+                    className="rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white cursor-pointer px-5"
+                  >
+                    Save Changes
+                  </Button>
+                );
+              })()}
             </DialogFooter>
           </form>
         </DialogContent>

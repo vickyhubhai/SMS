@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import LeaveRequest from "@/lib/models/leave-requests";
+import Student from "@/lib/models/students";
 import ActivityLog from "@/lib/models/activity-logs";
 import { generatePublicId } from "@/lib/utils/nanoid";
 
@@ -12,7 +13,14 @@ export async function GET(request: NextRequest) {
     const status = searchParams.get("status");
 
     const filter: any = {};
-    if (studentId) filter.student_id = studentId;
+    if (studentId) {
+      const student = await Student.findOne({ id: studentId }).lean();
+      if (student) {
+        filter.student_id = student._id;
+      } else {
+        return NextResponse.json([], { status: 200 });
+      }
+    }
     if (status) filter.status = status;
 
     const requests = await LeaveRequest.find(filter).sort({ created_at: -1 }).lean();

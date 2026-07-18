@@ -18,6 +18,7 @@ import {
   Eye,
   EyeOff,
   Copy,
+  CalendarCheck,
 } from "lucide-react";
 import { useStudents, useCreateStudent, useUpdateStudent, useDeleteStudent } from "@/lib/hooks/use-students";
 import { useAcademicSetup } from "@/lib/hooks/use-data";
@@ -27,8 +28,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { SearchableSelect } from "@/components/shared/searchable-select";
 import { toast } from "sonner";
+import Link from "next/link";
 
 export default function AdminStudentsPage() {
   const [search, setSearch] = useState("");
@@ -49,6 +52,7 @@ export default function AdminStudentsPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [rollNumber, setRollNumber] = useState("");
   const [enrollmentNumber, setEnrollmentNumber] = useState("");
   const [phone, setPhone] = useState("");
@@ -144,8 +148,8 @@ export default function AdminStudentsPage() {
 
   const handleOpenCreate = () => {
     setName("");
-    setPassword("Student@123");
-    setConfirmPassword("Student@123");
+    setPassword("");
+    setConfirmPassword("");
     setShowPassword(false);
     setRollNumber("");
     setEnrollmentNumber(`ENR-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`);
@@ -414,6 +418,17 @@ export default function AdminStudentsPage() {
                     </td>
                     <td className="p-4 text-center">
                       <div className="flex items-center justify-center gap-2">
+                        <Link
+                          href={`/admin/student-attendance?studentId=${student.id}&studentName=${encodeURIComponent(student.profiles?.name || "")}`}
+                        >
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 rounded-lg hover:bg-violet-500/10 text-muted-foreground hover:text-violet-500 cursor-pointer"
+                          >
+                            <CalendarCheck className="h-3.5 w-3.5" />
+                          </Button>
+                        </Link>
                         <Button
                           variant="ghost"
                           size="icon"
@@ -451,9 +466,9 @@ export default function AdminStudentsPage() {
           </DialogHeader>
 
           <form onSubmit={handleCreate} className="space-y-6 py-2">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+            <div className="space-y-6">
               
-              {/* Left Column — Credentials & Info */}
+              {/* Personal Details — Top Section */}
               <div className="space-y-4">
                 <h3 className="text-xs font-bold text-violet-500 uppercase tracking-wider border-b border-border/10 pb-1">Personal Details</h3>
                 
@@ -462,35 +477,35 @@ export default function AdminStudentsPage() {
                   <Input
                     type="text"
                     required
-                    placeholder="e.g. Vicky Pandey"
+                    placeholder="Student Name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
                   />
                 </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold">Roll Number *</label>
-                  <Input
-                    type="text"
-                    required
-                    placeholder="e.g. BCA-22-001"
-                    value={rollNumber}
-                    onChange={(e) => setRollNumber(e.target.value)}
-                    className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs font-mono py-2.5"
-                  />
-                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Roll Number *</label>
+                    <Input
+                      type="text"
+                      required
+                      placeholder="e.g. BCA-22-001"
+                      value={rollNumber}
+                      onChange={(e) => setRollNumber(e.target.value)}
+                      className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs font-mono py-2.5"
+                    />
+                  </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold">Enrollment Number *</label>
-                  <Input
-                    type="text"
-                    required
-                    placeholder="e.g. ENR-2026-001"
-                    value={enrollmentNumber}
-                    onChange={(e) => setEnrollmentNumber(e.target.value)}
-                    className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs font-mono py-2.5"
-                  />
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Enrollment Number *</label>
+                    <Input
+                      type="text"
+                      disabled
+                      value={enrollmentNumber}
+                      className="rounded-xl border-border/40 bg-background/30 text-xs font-mono cursor-not-allowed opacity-75 py-2.5"
+                    />
+                  </div>
                 </div>
 
                 <div className="space-y-1.5">
@@ -499,7 +514,7 @@ export default function AdminStudentsPage() {
                     <Input
                       type={showPassword ? "text" : "password"}
                       required
-                      placeholder="Enter or generate password"
+                      placeholder="e.g. teacher@123"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs font-mono pr-20 py-2.5"
@@ -521,6 +536,30 @@ export default function AdminStudentsPage() {
                 </div>
 
                 <div className="space-y-1.5">
+                  <label className="text-xs font-semibold">Confirm Password *</label>
+                  <div className="relative">
+                    <Input
+                      type={showConfirmPassword ? "text" : "password"}
+                      required
+                      placeholder="e.g. teacher@123"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs font-mono py-2.5 pr-10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  {confirmPassword && password !== confirmPassword && (
+                    <p className="text-[11px] text-rose-500 font-medium mt-1">Passwords do not match</p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
                   <label className="text-xs font-semibold">Phone Number</label>
                   <Input
                     type="text"
@@ -532,31 +571,33 @@ export default function AdminStudentsPage() {
                 </div>
               </div>
 
-              {/* Right Column — Academic Setup Cascades */}
+              {/* Academic Assignment — Bottom Section */}
               <div className="space-y-4">
                 <h3 className="text-xs font-bold text-violet-500 uppercase tracking-wider border-b border-border/10 pb-1">Academic Assignment</h3>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold">Department *</label>
-                  <SearchableSelect
-                    options={deptOptions}
-                    value={selectedDept}
-                    onValueChange={setSelectedDept}
-                    placeholder="-- Select Department --"
-                    isLoading={setupLoading}
-                  />
-                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Department *</label>
+                    <SearchableSelect
+                      options={deptOptions}
+                      value={selectedDept}
+                      onValueChange={setSelectedDept}
+                      placeholder="-- Select Department --"
+                      isLoading={setupLoading}
+                    />
+                  </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold">Course *</label>
-                  <SearchableSelect
-                    options={courseOptions}
-                    value={selectedCourse}
-                    onValueChange={setSelectedCourse}
-                    placeholder={selectedDept ? "-- Select Course --" : "Select Department first..."}
-                    isLoading={setupLoading}
-                    disabled={!selectedDept}
-                  />
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Course *</label>
+                    <SearchableSelect
+                      options={courseOptions}
+                      value={selectedCourse}
+                      onValueChange={setSelectedCourse}
+                      placeholder={selectedDept ? "-- Select Course --" : "Select Department first..."}
+                      isLoading={setupLoading}
+                      disabled={!selectedDept}
+                    />
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
@@ -611,23 +652,25 @@ export default function AdminStudentsPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold">Guardian Details</label>
-                  <div className="grid grid-cols-2 gap-3">
-                    <Input
-                      type="text"
-                      placeholder="Guardian Name"
-                      value={guardianName}
-                      onChange={(e) => setGuardianName(e.target.value)}
-                      className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
-                    />
-                    <Input
-                      type="text"
-                      placeholder="Guardian Phone"
-                      value={guardianPhone}
-                      onChange={(e) => setGuardianPhone(e.target.value)}
-                      className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
-                    />
-                  </div>
+                  <label className="text-xs font-semibold">Guardian Name</label>
+                  <Input
+                    type="text"
+                    placeholder="Guardian Name"
+                    value={guardianName}
+                    onChange={(e) => setGuardianName(e.target.value)}
+                    className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold">Guardian Phone</label>
+                  <Input
+                    type="text"
+                    placeholder="Guardian Phone"
+                    value={guardianPhone}
+                    onChange={(e) => setGuardianPhone(e.target.value)}
+                    className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
+                  />
                 </div>
               </div>
 
@@ -642,14 +685,50 @@ export default function AdminStudentsPage() {
               >
                 Cancel
               </Button>
-              <Button
-                type="submit"
-                disabled={createMutation.isPending}
-                className="rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white cursor-pointer px-5"
-              >
-                {createMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Enroll Student
-              </Button>
+              {(() => {
+                const isDisabled = createMutation.isPending || !name || !rollNumber || !password || !confirmPassword || !selectedDept || !selectedCourse || !selectedYear || !selectedSem || !selectedSec || !selectedBatch || password !== confirmPassword;
+                const missingFields: string[] = [];
+                if (!name) missingFields.push("Full Name");
+                if (!rollNumber) missingFields.push("Roll Number");
+                if (!password) missingFields.push("Password");
+                if (!confirmPassword) missingFields.push("Confirm Password");
+                if (!selectedDept) missingFields.push("Department");
+                if (!selectedCourse) missingFields.push("Course");
+                if (!selectedYear) missingFields.push("Academic Year");
+                if (!selectedSem) missingFields.push("Semester");
+                if (!selectedSec) missingFields.push("Section");
+                if (!selectedBatch) missingFields.push("Batch");
+                if (password && confirmPassword && password !== confirmPassword) missingFields.push("Passwords do not match");
+
+                const tooltipMsg = missingFields.length > 0
+                  ? `Missing: ${missingFields.join(", ")}`
+                  : "";
+
+                if (isDisabled) {
+                  return (
+                    <Tooltip>
+                      <TooltipTrigger render={<Button
+                        type="submit"
+                        disabled
+                        className="rounded-xl text-xs font-semibold bg-violet-600 text-white px-5 opacity-50 cursor-not-allowed"
+                      />}>
+                        {createMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Enroll Student
+                      </TooltipTrigger>
+                      <TooltipContent>{tooltipMsg}</TooltipContent>
+                    </Tooltip>
+                  );
+                }
+
+                return (
+                  <Button
+                    type="submit"
+                    className="rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white cursor-pointer px-5"
+                  >
+                    Enroll Student
+                  </Button>
+                );
+              })()}
             </DialogFooter>
           </form>
         </DialogContent>
@@ -666,9 +745,9 @@ export default function AdminStudentsPage() {
           </DialogHeader>
 
           <form onSubmit={handleEdit} className="space-y-6 py-2">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+            <div className="space-y-6">
               
-              {/* Personal Details */}
+              {/* Personal Details — Top Section */}
               <div className="space-y-4">
                 <h3 className="text-xs font-bold text-violet-500 uppercase tracking-wider border-b border-border/10 pb-1">Personal Details</h3>
                 
@@ -684,24 +763,26 @@ export default function AdminStudentsPage() {
                   />
                 </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold">Roll Number (Read-only)</label>
-                  <Input
-                    type="text"
-                    disabled
-                    value={rollNumber}
-                    className="rounded-xl border-border/40 bg-background/30 text-xs font-mono cursor-not-allowed opacity-75 py-2.5"
-                  />
-                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Roll Number</label>
+                    <Input
+                      type="text"
+                      disabled
+                      value={rollNumber}
+                      className="rounded-xl border-border/40 bg-background/30 text-xs font-mono cursor-not-allowed opacity-75 py-2.5"
+                    />
+                  </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold">Enrollment Number (Read-only)</label>
-                  <Input
-                    type="text"
-                    disabled
-                    value={enrollmentNumber}
-                    className="rounded-xl border-border/40 bg-background/30 text-xs font-mono cursor-not-allowed opacity-75 py-2.5"
-                  />
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Enrollment Number</label>
+                    <Input
+                      type="text"
+                      disabled
+                      value={enrollmentNumber}
+                      className="rounded-xl border-border/40 bg-background/30 text-xs font-mono cursor-not-allowed opacity-75 py-2.5"
+                    />
+                  </div>
                 </div>
 
                 <div className="space-y-1.5">
@@ -716,31 +797,33 @@ export default function AdminStudentsPage() {
                 </div>
               </div>
 
-              {/* Academic Assignment */}
+              {/* Academic Assignment — Bottom Section */}
               <div className="space-y-4">
                 <h3 className="text-xs font-bold text-violet-500 uppercase tracking-wider border-b border-border/10 pb-1">Academic Assignment</h3>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold">Department *</label>
-                  <SearchableSelect
-                    options={deptOptions}
-                    value={selectedDept}
-                    onValueChange={setSelectedDept}
-                    placeholder="-- Select Department --"
-                    isLoading={setupLoading}
-                  />
-                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Department *</label>
+                    <SearchableSelect
+                      options={deptOptions}
+                      value={selectedDept}
+                      onValueChange={setSelectedDept}
+                      placeholder="-- Select Department --"
+                      isLoading={setupLoading}
+                    />
+                  </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold">Course *</label>
-                  <SearchableSelect
-                    options={courseOptions}
-                    value={selectedCourse}
-                    onValueChange={setSelectedCourse}
-                    placeholder={selectedDept ? "-- Select Course --" : "Select Department first..."}
-                    isLoading={setupLoading}
-                    disabled={!selectedDept}
-                  />
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Course *</label>
+                    <SearchableSelect
+                      options={courseOptions}
+                      value={selectedCourse}
+                      onValueChange={setSelectedCourse}
+                      placeholder={selectedDept ? "-- Select Course --" : "Select Department first..."}
+                      isLoading={setupLoading}
+                      disabled={!selectedDept}
+                    />
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
@@ -795,23 +878,25 @@ export default function AdminStudentsPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold">Guardian Details</label>
-                  <div className="grid grid-cols-2 gap-3">
-                    <Input
-                      type="text"
-                      placeholder="Guardian Name"
-                      value={guardianName}
-                      onChange={(e) => setGuardianName(e.target.value)}
-                      className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
-                    />
-                    <Input
-                      type="text"
-                      placeholder="Guardian Phone"
-                      value={guardianPhone}
-                      onChange={(e) => setGuardianPhone(e.target.value)}
-                      className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
-                    />
-                  </div>
+                  <label className="text-xs font-semibold">Guardian Name</label>
+                  <Input
+                    type="text"
+                    placeholder="Guardian Name"
+                    value={guardianName}
+                    onChange={(e) => setGuardianName(e.target.value)}
+                    className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold">Guardian Phone</label>
+                  <Input
+                    type="text"
+                    placeholder="Guardian Phone"
+                    value={guardianPhone}
+                    onChange={(e) => setGuardianPhone(e.target.value)}
+                    className="rounded-xl border-border/40 bg-background/50 focus-visible:ring-violet-500/20 text-xs py-2.5"
+                  />
                 </div>
               </div>
 
@@ -826,14 +911,46 @@ export default function AdminStudentsPage() {
               >
                 Cancel
               </Button>
-              <Button
-                type="submit"
-                disabled={updateMutation.isPending}
-                className="rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white cursor-pointer px-5"
-              >
-                {updateMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Save Changes
-              </Button>
+              {(() => {
+                const isDisabled = updateMutation.isPending || !name || !selectedDept || !selectedCourse || !selectedYear || !selectedSem || !selectedSec || !selectedBatch;
+                const missingFields: string[] = [];
+                if (!name) missingFields.push("Full Name");
+                if (!selectedDept) missingFields.push("Department");
+                if (!selectedCourse) missingFields.push("Course");
+                if (!selectedYear) missingFields.push("Academic Year");
+                if (!selectedSem) missingFields.push("Semester");
+                if (!selectedSec) missingFields.push("Section");
+                if (!selectedBatch) missingFields.push("Batch");
+
+                const tooltipMsg = missingFields.length > 0
+                  ? `Missing: ${missingFields.join(", ")}`
+                  : "";
+
+                if (isDisabled) {
+                  return (
+                    <Tooltip>
+                      <TooltipTrigger render={<Button
+                        type="submit"
+                        disabled
+                        className="rounded-xl text-xs font-semibold bg-violet-600 text-white px-5 opacity-50 cursor-not-allowed"
+                      />}>
+                        {updateMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Save Changes
+                      </TooltipTrigger>
+                      <TooltipContent>{tooltipMsg}</TooltipContent>
+                    </Tooltip>
+                  );
+                }
+
+                return (
+                  <Button
+                    type="submit"
+                    className="rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white cursor-pointer px-5"
+                  >
+                    Save Changes
+                  </Button>
+                );
+              })()}
             </DialogFooter>
           </form>
         </DialogContent>

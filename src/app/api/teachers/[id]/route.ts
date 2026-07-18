@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import Teacher from "@/lib/models/teachers";
+import Subject from "@/lib/models/subjects";
 import Profile from "@/lib/models/profiles";
 import ActivityLog from "@/lib/models/activity-logs";
 import { generatePublicId } from "@/lib/utils/nanoid";
@@ -102,6 +103,22 @@ export async function PUT(
       await Teacher.findOneAndUpdate({ id }, teacherUpdate);
     }
 
+    if (subjects !== undefined) {
+      const teacherProfile = await Profile.findOne({ id }).lean();
+      if (teacherProfile) {
+        await Subject.updateMany(
+          { teacher: teacherProfile._id, _id: { $nin: subjects } },
+          { $unset: { teacher: "" } }
+        );
+        if (subjects.length > 0) {
+          await Subject.updateMany(
+            { _id: { $in: subjects } },
+            { $set: { teacher: teacherProfile._id } }
+          );
+        }
+      }
+    }
+
     logger.info(`Teacher ${id} updated successfully.`);
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (error: any) {
@@ -121,6 +138,9 @@ export async function DELETE(
 
     const profile = await Profile.findOne({ id }).lean();
 
+    if (profile) {
+      await Subject.updateMany({ teacher: profile._id }, { $unset: { teacher: "" } });
+    }
     await Teacher.deleteOne({ id });
     await Profile.deleteOne({ id });
 

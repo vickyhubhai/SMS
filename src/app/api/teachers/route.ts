@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import Teacher from "@/lib/models/teachers";
+import Subject from "@/lib/models/subjects";
 import Profile from "@/lib/models/profiles";
 import ActivityLog from "@/lib/models/activity-logs";
 import { generatePublicId } from "@/lib/utils/nanoid";
@@ -91,7 +92,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: "Missing required faculty parameters" }, { status: 400 });
     }
 
-    // Validate duplicates
     const [existingTeacherEmp, existingProfileEmail] = await Promise.all([
       Teacher.findOne({ employee_id }),
       Profile.findOne({ email: email.toLowerCase().trim() }),
@@ -104,13 +104,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: "Email already registered in Profiles" }, { status: 400 });
     }
 
-    // Find teacher role
     const roleObj = await Profile.db.collection("roles").findOne({ name: "teacher" });
     if (!roleObj) {
       return NextResponse.json({ success: false, error: "Teacher role not found. Please seed roles." }, { status: 500 });
     }
 
-    // Create profile
     await Profile.create({
       id,
       email: email.toLowerCase().trim(),
@@ -120,7 +118,6 @@ export async function POST(request: NextRequest) {
       is_active: status === "ACTIVE",
     });
 
-    // Create teacher record
     const teacher = await Teacher.create({
       id,
       employee_id,
@@ -136,7 +133,16 @@ export async function POST(request: NextRequest) {
       status: status || "ACTIVE",
     });
 
-    // Log action
+    if (subjects && subjects.length > 0) {
+      const newTeacherProfile = await Profile.findOne({ id }).lean();
+      if (newTeacherProfile) {
+        await Subject.updateMany(
+          { _id: { $in: subjects } },
+          { $set: { teacher: newTeacherProfile._id } }
+        );
+      }
+    }
+
     await ActivityLog.create({
       id: generatePublicId("act"),
       user_name: "System",

@@ -3,6 +3,8 @@ import { connectToDatabase } from "@/lib/mongodb";
 import Timetable from "@/lib/models/timetable";
 import Subject from "@/lib/models/subjects";
 import Profile from "@/lib/models/profiles";
+import AcademicYear from "@/lib/models/academic-years";
+import Department from "@/lib/models/departments";
 import { logger } from "@/lib/logger";
 
 export async function GET(request: NextRequest) {
@@ -15,8 +17,22 @@ export async function GET(request: NextRequest) {
     const day = searchParams.get("day");
 
     const filter: any = {};
-    if (department && department !== "ALL" && department !== "undefined") filter.department = department;
-    if (academicYear && academicYear !== "ALL" && academicYear !== "undefined") filter.academic_year = academicYear;
+    if (department && department !== "ALL" && department !== "undefined") {
+      if (department.match(/^[0-9a-fA-F]{24}$/)) {
+        filter.department = department;
+      } else {
+        const dept = await Department.findOne({ code: department }).lean();
+        if (dept) filter.department = dept._id;
+      }
+    }
+    if (academicYear && academicYear !== "ALL" && academicYear !== "undefined") {
+      if (academicYear.match(/^[0-9a-fA-F]{24}$/)) {
+        filter.academic_year = academicYear;
+      } else {
+        const ay = await AcademicYear.findOne({ name: academicYear }).lean();
+        if (ay) filter.academic_year = ay._id;
+      }
+    }
     
     if (teacherId && teacherId !== "ALL" && teacherId !== "undefined") {
       const prof = await Profile.findOne({ id: teacherId }).lean();

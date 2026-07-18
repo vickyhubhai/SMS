@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import Subject from "@/lib/models/subjects";
 import Profile from "@/lib/models/profiles";
+import AcademicYear from "@/lib/models/academic-years";
+import Semester from "@/lib/models/semesters";
+import Department from "@/lib/models/departments";
+import Course from "@/lib/models/courses";
 import { logger } from "@/lib/logger";
 
 export async function GET(request: NextRequest) {
@@ -15,10 +19,38 @@ export async function GET(request: NextRequest) {
     const teacherId = searchParams.get("teacherId"); // custom Profile string ID
 
     const filter: any = {};
-    if (department && department !== "ALL" && department !== "undefined") filter.department = department;
-    if (course && course !== "ALL" && course !== "undefined") filter.course = course;
-    if (academicYear && academicYear !== "ALL" && academicYear !== "undefined") filter.academic_year = academicYear;
-    if (semester && semester !== "ALL" && semester !== "undefined") filter.semester = semester;
+    if (department && department !== "ALL" && department !== "undefined") {
+      if (department.match(/^[0-9a-fA-F]{24}$/)) {
+        filter.department = department;
+      } else {
+        const dept = await Department.findOne({ code: department }).lean();
+        if (dept) filter.department = dept._id;
+      }
+    }
+    if (course && course !== "ALL" && course !== "undefined") {
+      if (course.match(/^[0-9a-fA-F]{24}$/)) {
+        filter.course = course;
+      } else {
+        const crs = await Course.findOne({ code: course }).lean();
+        if (crs) filter.course = crs._id;
+      }
+    }
+    if (academicYear && academicYear !== "ALL" && academicYear !== "undefined") {
+      if (academicYear.match(/^[0-9a-fA-F]{24}$/)) {
+        filter.academic_year = academicYear;
+      } else {
+        const ay = await AcademicYear.findOne({ name: academicYear }).lean();
+        if (ay) filter.academic_year = ay._id;
+      }
+    }
+    if (semester && semester !== "ALL" && semester !== "undefined") {
+      if (semester.match(/^[0-9a-fA-F]{24}$/)) {
+        filter.semester = semester;
+      } else {
+        const sem = await Semester.findOne({ name: semester }).lean();
+        if (sem) filter.semester = sem._id;
+      }
+    }
 
     if (teacherId && teacherId !== "ALL" && teacherId !== "undefined") {
       const prof = await Profile.findOne({ id: teacherId }).lean();

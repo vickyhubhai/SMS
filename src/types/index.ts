@@ -84,14 +84,51 @@ export interface AttendanceRecordRow {
   id: string;
   student_id: string;
   subject_id: string;
+  section_id?: string | null;
+  batch_id?: string | null;
   date: string;
+  day_name?: string;
+  slot_id?: string;
+  slot_start?: string;
+  slot_end?: string;
   status: AttendanceStatus;
   marked_by?: string | null;
+  updated_by?: string | null;
+  academic_year?: string | null;
+  semester?: string | null;
   marked_at: string;
+  created_at?: string;
+  updated_at?: string;
   remarks?: string | null;
   // Joined
   subjects?: Pick<SubjectRecord, "name" | "code"> | null;
   profiles?: Pick<Profile, "name"> | null; // student's profile
+}
+
+// --- Attendance Session (aggregated for history) ---
+export interface AttendanceSession {
+  date: string;
+  day_name: string;
+  slot_id: string;
+  slot_start: string;
+  slot_end: string;
+  subject_id: string;
+  subject_name: string;
+  subject_code: string;
+  section?: string;
+  batch?: string;
+  teacher_id: string;
+  teacher_name: string;
+  academic_year?: string;
+  semester?: string;
+  total_students: number;
+  present_count: number;
+  absent_count: number;
+  late_count: number;
+  attendance_percentage: number;
+  created_at: string;
+  updated_at: string;
+  record_ids: string[];
 }
 
 // --- Leave Request (DB: leave_requests) ---
