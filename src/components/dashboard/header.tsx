@@ -57,11 +57,11 @@ export function Header({
     const paths = pathname.split("/").filter(Boolean);
     if (paths.length === 0) return [{ label: "Home", active: true }];
 
-    return paths.map((path, idx) => {
+    return paths.map((path: string, idx: number) => {
       // Clean up strings (e.g. attendance-history -> Attendance History)
       const label = path
         .split("-")
-        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+        .map((word: string) => word.charAt(0).toUpperCase() + word.slice(1))
         .join(" ");
       return {
         label,
@@ -111,7 +111,7 @@ export function Header({
 
         {/* Breadcrumbs */}
         <div className="hidden sm:flex items-center gap-1.5 text-xs text-muted-foreground font-medium select-none">
-          {breadcrumbs.map((crumb, idx) => (
+          {breadcrumbs.map((crumb: any, idx: number) => (
             <div key={crumb.label} className="flex items-center gap-1.5">
               {idx > 0 && <span className="text-muted-foreground/30">/</span>}
               <span
