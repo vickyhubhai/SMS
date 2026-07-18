@@ -30,9 +30,9 @@ export default function AdminReportsPage() {
       }
 
       // Filter records according to settings
-      const filtered = records.filter((rec) => {
+      const filtered = (records as any[] || []).filter((rec: any) => {
         // Resolve student department/year
-        const studentObj = students?.find((s) => s.id === rec.student_id);
+        const studentObj = (students as any[])?.find((s: any) => s.id === rec.student_id);
         if (!studentObj) return false;
 
         const matchesSubject = subjectId === "ALL" || rec.subject_id === subjectId;
@@ -47,8 +47,8 @@ export default function AdminReportsPage() {
 
       // Generate CSV Content
       const headers = ["Record ID", "Date", "Student ID", "Student Name", "Subject Code", "Subject Name", "Status", "Remarks"];
-      const rows = filtered.map((rec) => {
-        const studentObj = students?.find((s) => s.id === rec.student_id);
+      const rows = filtered.map((rec: any) => {
+        const studentObj = (students as any[])?.find((s: any) => s.id === rec.student_id);
         return [
           rec.id,
           rec.date,
@@ -61,7 +61,7 @@ export default function AdminReportsPage() {
         ];
       });
 
-      const csvContent = [headers.join(","), ...rows.map((row) => row.map((val) => `"${val}"`).join(","))].join("\n");
+      const csvContent = [headers.join(","), ...rows.map((row: any) => row.map((val: any) => `"${val}"`).join(","))].join("\n");
       const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -140,7 +140,7 @@ export default function AdminReportsPage() {
               </SelectTrigger>
               <SelectContent className="rounded-xl border-border/40">
                 <SelectItem value="ALL">All Course Modules</SelectItem>
-                {subjects?.map((sub) => (
+                {subjects?.map((sub: any) => (
                   <SelectItem key={sub.id} value={sub.id}>
                     {sub.code} — {sub.name}
                   </SelectItem>
