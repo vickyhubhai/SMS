@@ -73,21 +73,29 @@ export default function TakeAttendancePage() {
         attState[st.id] = "present";
         remState[st.id] = "";
       });
-      setAttendanceState(attState);
-      setRemarksState(remState);
+      setTimeout(() => {
+        setAttendanceState(attState);
+        setRemarksState(remState);
+      }, 0);
     } else {
-      setAttendanceState({});
-      setRemarksState({});
+      setTimeout(() => {
+        setAttendanceState({});
+        setRemarksState({});
+      }, 0);
     }
   }, [students]);
 
   useEffect(() => {
-    setSelectedSection("");
-    setSelectedBatch("");
+    setTimeout(() => {
+      setSelectedSection("");
+      setSelectedBatch("");
+    }, 0);
   }, [selectedSubject]);
 
   useEffect(() => {
-    setSelectedSlot("");
+    setTimeout(() => {
+      setSelectedSlot("");
+    }, 0);
   }, [selectedDate, selectedSubject]);
 
   const handleStatusChange = (studentId: string, status: string) => {

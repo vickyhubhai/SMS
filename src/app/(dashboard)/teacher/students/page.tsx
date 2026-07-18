@@ -335,7 +335,7 @@ export default function TeacherStudentsPage() {
           <DialogHeader>
             <DialogTitle className="text-xl font-bold">Add Student</DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground mt-1">
-              Enroll a student into your assigned subjects' classes.
+              Enroll a student into your assigned subjects&apos; classes.
             </DialogDescription>
           </DialogHeader>
 

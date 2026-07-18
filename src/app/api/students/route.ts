@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import bcrypt from "bcryptjs";
 import { connectToDatabase } from "@/lib/mongodb";
 import Student from "@/lib/models/students";
 import Profile from "@/lib/models/profiles";
@@ -159,7 +160,6 @@ export async function POST(request: NextRequest) {
     }
 
     // Hash password
-    const bcrypt = require("bcryptjs");
     const salt = await bcrypt.genSalt(12);
     const password_hash = await bcrypt.hash(password, salt);
 

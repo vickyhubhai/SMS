@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import bcrypt from "bcryptjs";
 import { jwtVerify } from "jose";
 import { connectToDatabase } from "@/lib/mongodb";
 import Teacher from "@/lib/models/teachers";
@@ -203,7 +204,6 @@ export async function POST(request: NextRequest) {
     const roleObj = await Profile.db.collection("roles").findOne({ name: "student" });
     if (!roleObj) return NextResponse.json({ success: false, error: "Student role not found" }, { status: 500 });
 
-    const bcrypt = require("bcryptjs");
     const salt = await bcrypt.genSalt(12);
     const password_hash = await bcrypt.hash(password, salt);
 

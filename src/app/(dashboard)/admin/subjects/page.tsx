@@ -71,12 +71,16 @@ export default function AdminSubjectsPage() {
 
   // Reset cascades on changes
   useEffect(() => {
-    setSelectedCourse("");
-    setSelectedSem("");
+    setTimeout(() => {
+      setSelectedCourse("");
+      setSelectedSem("");
+    }, 0);
   }, [selectedDept]);
 
   useEffect(() => {
-    setSelectedSem("");
+    setTimeout(() => {
+      setSelectedSem("");
+    }, 0);
   }, [selectedCourse, selectedYear]);
 
   // Options lists

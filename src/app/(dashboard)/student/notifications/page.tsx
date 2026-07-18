@@ -45,7 +45,7 @@ export default function StudentNotificationsPage() {
             </div>
             <h2 className="font-bold text-xl">All Caught Up!</h2>
             <p className="text-muted-foreground mt-2 max-w-sm text-xs">
-              You don't have any unread notifications or alerts at this time.
+              You don&apos;t have any unread notifications or alerts at this time.
             </p>
           </div>
         ) : (

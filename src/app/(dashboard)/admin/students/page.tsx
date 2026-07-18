@@ -82,25 +82,33 @@ export default function AdminStudentsPage() {
 
   // Reset dependent selections in cascade
   useEffect(() => {
-    setSelectedCourse("");
-    setSelectedSem("");
-    setSelectedSec("");
-    setSelectedBatch("");
+    setTimeout(() => {
+      setSelectedCourse("");
+      setSelectedSem("");
+      setSelectedSec("");
+      setSelectedBatch("");
+    }, 0);
   }, [selectedDept]);
 
   useEffect(() => {
-    setSelectedSem("");
-    setSelectedSec("");
-    setSelectedBatch("");
+    setTimeout(() => {
+      setSelectedSem("");
+      setSelectedSec("");
+      setSelectedBatch("");
+    }, 0);
   }, [selectedCourse, selectedYear]);
 
   useEffect(() => {
-    setSelectedSec("");
-    setSelectedBatch("");
+    setTimeout(() => {
+      setSelectedSec("");
+      setSelectedBatch("");
+    }, 0);
   }, [selectedSem]);
 
   useEffect(() => {
-    setSelectedBatch("");
+    setTimeout(() => {
+      setSelectedBatch("");
+    }, 0);
   }, [selectedSec]);
 
   // Derived filter options
