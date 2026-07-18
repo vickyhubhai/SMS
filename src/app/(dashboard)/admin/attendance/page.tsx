@@ -165,7 +165,7 @@ export default function AdminAttendancePage() {
   const subjectOptions = (academicSetup?.courses || []).length > 0
     ? (records || [])
         .map((r: any) => r.subjects)
-        .filter((val, index, self) => val && self.findIndex((t: any) => t.id === val.id) === index)
+        .filter((val: any, index: number, self: any[]) => val && self.findIndex((t: any) => t.id === val.id) === index)
         .map((s: any) => ({ value: s.id || s._id, label: `${s.code} — ${s.name}` }))
     : [];
 
