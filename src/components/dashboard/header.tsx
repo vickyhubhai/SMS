@@ -81,7 +81,7 @@ export function Header({
   };
 
   // Live Notifications
-  const { data: notificationsData } = useAuthStore().user ? useNotifications(useAuthStore().user?.id) : { data: [] };
+  const { data: notificationsData } = useNotifications(user?.id);
   const notifications = notificationsData || [];
   const unreadCount = notifications.filter((n) => !n.is_read).length;
   const markReadMutation = useMarkNotificationRead();

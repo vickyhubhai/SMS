@@ -23,7 +23,7 @@ export function FloatingNavbar() {
   }, []);
 
   useEffect(() => {
-    setIsMobileOpen(false);
+    setTimeout(() => setIsMobileOpen(false), 0);
   }, [pathname]);
 
   return (

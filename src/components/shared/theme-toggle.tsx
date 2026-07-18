@@ -15,7 +15,9 @@ export function ThemeToggle({ className, variant = "icon" }: ThemeToggleProps) {
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
-  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    setTimeout(() => setMounted(true), 0);
+  }, []);
 
   if (!mounted) {
     return <div className={cn("h-9 w-9 rounded-lg", className)} />;
