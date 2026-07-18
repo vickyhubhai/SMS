@@ -178,7 +178,7 @@ export default function AdminAttendancePage() {
   ];
 
   // Client search filter
-  const filteredRecords = (records || []).filter((row) => {
+  const filteredRecords = (records || []).filter((row: any) => {
     const s = search.toLowerCase();
     return (
       row.profiles?.name?.toLowerCase().includes(s) ||
