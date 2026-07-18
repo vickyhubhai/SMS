@@ -32,8 +32,8 @@ export default function TeacherReportsPage() {
       }
 
       // Filter by current teacher's department students
-      const filtered = records.filter((rec) => {
-        const studentObj = students?.find((s) => s.id === rec.student_id);
+      const filtered = records.filter((rec: any) => {
+        const studentObj = students?.find((s: any) => s.id === rec.student_id);
         return !!studentObj;
       });
 
@@ -45,8 +45,8 @@ export default function TeacherReportsPage() {
 
       // Generate CSV Content
       const headers = ["Date", "Student Name", "Subject Code", "Subject Name", "Status", "Remarks"];
-      const rows = filtered.map((rec) => {
-        const studentObj = students?.find((s) => s.id === rec.student_id);
+      const rows = filtered.map((rec: any) => {
+        const studentObj = students?.find((s: any) => s.id === rec.student_id);
         return [
           rec.date,
           (studentObj?.profiles as any)?.name || "Unknown Student",
@@ -57,7 +57,7 @@ export default function TeacherReportsPage() {
         ];
       });
 
-      const csvContent = [headers.join(","), ...rows.map((row) => row.map((val) => `"${val}"`).join(","))].join("\n");
+      const csvContent = [headers.join(","), ...rows.map((row: any) => row.map((val: any) => `"${val}"`).join(","))].join("\n");
       const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");

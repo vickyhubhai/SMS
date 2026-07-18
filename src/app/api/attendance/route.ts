@@ -16,12 +16,17 @@ async function dropOldAttendanceIndex() {
   if (oldIndexDropped) return;
   try {
     const conn = await connectToDatabase();
-    const collection = conn.connection.db.collection("attendances");
+    const db = conn.connection.db;
+    if (!db) {
+      logger.info("Database connection is not ready.");
+      return;
+    }
+    const collection = db.collection("attendances");
     const indexes = await collection.indexes();
     const oldIndex = indexes.find(
       (idx: any) => idx.key.student_id === 1 && idx.key.subject_id === 1 && idx.key.date === 1 && !idx.key.slot_id
     );
-    if (oldIndex) {
+    if (oldIndex && oldIndex.name) {
       await collection.dropIndex(oldIndex.name);
       logger.info(`Dropped old attendance index: ${oldIndex.name}`);
     }
