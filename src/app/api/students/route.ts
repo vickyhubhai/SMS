@@ -209,3 +209,47 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
+
+export async function DELETE() {
+  try {
+    await connectToDatabase();
+
+    // Find Student Role ID
+    const studentRole = await Profile.db.collection("roles").findOne({ name: "student" });
+    
+    // Delete all documents in Student collection
+    const deleteStudentResult = await Student.deleteMany({});
+
+    // Delete all profiles with student role or matching student IDs
+    let deleteProfileCount = 0;
+    if (studentRole) {
+      const deleteProfileResult = await Profile.deleteMany({ role: studentRole._id });
+      deleteProfileCount = deleteProfileResult.deletedCount || 0;
+    }
+
+    // Log action
+    await ActivityLog.create({
+      id: generatePublicId("act"),
+      user_name: "System",
+      action: "All Students Cleared",
+      details: `Deleted ${deleteStudentResult.deletedCount || 0} student records and ${deleteProfileCount} student profiles.`,
+      created_at: new Date(),
+    });
+
+    logger.info(`Cleared all student records (${deleteStudentResult.deletedCount}) and profiles (${deleteProfileCount})`);
+
+    return NextResponse.json(
+      {
+        success: true,
+        message: "All student records removed successfully.",
+        deletedStudentsCount: deleteStudentResult.deletedCount || 0,
+        deletedProfilesCount: deleteProfileCount,
+      },
+      { status: 200 }
+    );
+  } catch (error: any) {
+    logger.error("DELETE /api/students error:", error);
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  }
+}
+

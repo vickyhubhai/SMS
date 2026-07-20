@@ -15,7 +15,14 @@ export async function GET(
     const resolvedParams = await params;
     const { id } = resolvedParams;
 
-    const student = await Student.findOne({ id })
+    const student = await Student.findOne({
+      $or: [
+        { id },
+        { enrollment_number: id.toUpperCase() },
+        { enrollment_number: id },
+        { roll_number: id },
+      ],
+    })
       .populate("department")
       .populate("course")
       .populate("academic_year")
@@ -25,10 +32,11 @@ export async function GET(
       .lean();
 
     if (!student) {
-      return NextResponse.json({ error: "Student not found" }, { status: 404 });
+      return NextResponse.json({ success: false, error: "Student not found" }, { status: 404 });
     }
 
-    const profile = await Profile.findOne({ id }).populate("role").lean();
+    const profile = await Profile.findOne({ id: student.id }).populate("role").lean();
+
 
     const result = {
       ...student,

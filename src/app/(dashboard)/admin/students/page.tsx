@@ -307,13 +307,26 @@ export default function AdminStudentsPage() {
             Live database management for SVICA student directory.
           </p>
         </div>
-        <Button
-          onClick={handleOpenCreate}
-          className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-semibold shadow-lg shadow-violet-500/25 cursor-pointer"
-        >
-          <Plus className="h-4.5 w-4.5" />
-          Enroll Student
-        </Button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link href="/admin/students/profile">
+            <Button
+              variant="outline"
+              className="inline-flex items-center gap-2 rounded-xl border-blue-500/30 text-blue-400 hover:bg-blue-500/10 font-semibold cursor-pointer"
+            >
+              <UserCheck className="h-4.5 w-4.5" />
+              Student Profile Card
+            </Button>
+          </Link>
+
+          <Button
+            onClick={handleOpenCreate}
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-semibold shadow-lg shadow-violet-500/25 cursor-pointer"
+          >
+            <Plus className="h-4.5 w-4.5" />
+            Enroll Student
+          </Button>
+        </div>
+
       </div>
 
       {/* Dynamic Filter Panel */}
