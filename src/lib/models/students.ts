@@ -46,6 +46,8 @@ const StudentSchema = new Schema<IStudent>(
 );
 
 StudentSchema.index({ department: 1, academic_year: 1 });
+StudentSchema.index({ enrollment_number: 1 }, { unique: true });
+
 
 const Student: Model<IStudent> =
   mongoose.models.Student || mongoose.model<IStudent>("Student", StudentSchema);

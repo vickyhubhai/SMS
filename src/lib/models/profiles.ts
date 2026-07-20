@@ -30,6 +30,8 @@ const ProfileSchema = new Schema<IProfile>(
 
 // Add index
 ProfileSchema.index({ role: 1 });
+ProfileSchema.index({ name: 1 });
+
 
 const Profile: Model<IProfile> =
   mongoose.models.Profile || mongoose.model<IProfile>("Profile", ProfileSchema);

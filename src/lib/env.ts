@@ -41,6 +41,10 @@ export function validateEnv() {
     
     // In production build or server-side, fail-fast for critical security keys if server-side
     if (typeof window === "undefined" && missingServer.some(env => ["MONGODB_URI", "JWT_SECRET"].includes(env))) {
+      if (process.env.NEXT_PHASE === "phase-production-build" || process.env.NEXT_BUILD) {
+        logger.warn(`Bypassing environment validation error during build: ${errorMsg}`);
+        return;
+      }
       throw new Error(`CRITICAL CONFIGURATION ERROR: ${errorMsg}`);
     }
   } else {
